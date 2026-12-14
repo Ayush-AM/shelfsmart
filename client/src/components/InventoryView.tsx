@@ -135,8 +135,7 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
       <header className="section-head">
         <h2 className="section-title">Stock &amp; Item Catalog</h2>
         <p className="section-subtitle">
-          Add new shop items, edit counter prices, or restock shelf quantities in MongoDB. Price
-          edits only affect future bills.
+          Add new items, update counter prices, or restock shelf quantities.
         </p>
       </header>
 

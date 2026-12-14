@@ -118,7 +118,7 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
         setErrorMessage(err.message);
         setShortages(err.shortages ?? []);
       } else {
-        setErrorMessage('Could not save bill. Please check the API connection.');
+        setErrorMessage('Could not save bill. Please try again.');
       }
     } finally {
       setSubmitting(false);
@@ -136,8 +136,8 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
       <header className="section-head">
         <h2 className="section-title">Counter Billing</h2>
         <p className="section-subtitle">
-          Select items from the shelf to prepare a bill. Every save runs inside a MongoDB ACID
-          transaction — if any item lacks stock, the entire bill aborts and nothing changes.
+          Tap items on the shelf to build a customer bill. Saving updates shelf stock
+          automatically.
         </p>
       </header>
 
@@ -158,8 +158,8 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
               <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} />
               <div>
                 <strong>Bill {lastSavedBill.billNumber} saved.</strong> Total{' '}
-                <span className="mono">{formatRupees(lastSavedBill.total)}</span> committed to
-                MongoDB.
+                <span className="mono">{formatRupees(lastSavedBill.total)}</span> deducted from
+                stock.
               </div>
             </div>
           )}
@@ -287,7 +287,7 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
                       {isShort && (
                         <div className="shortage-note">
                           <AlertTriangle size={13} />
-                          Exceeds stock ({item.stock} left) — saving will reject whole bill
+                          Only {item.stock} left in stock
                         </div>
                       )}
                     </div>

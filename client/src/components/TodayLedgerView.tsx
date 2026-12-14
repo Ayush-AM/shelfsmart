@@ -36,8 +36,8 @@ export function TodayLedgerView({
       <header className="section-head">
         <h2 className="section-title">Today&apos;s Ledger</h2>
         <p className="section-subtitle">
-          Live MongoDB aggregation totals for {summary?.date ?? 'today'} and the 5 lowest-stock
-          items ordered ascending.
+          Daily sales for {summary?.date ?? 'today'} and the 5 lowest-stock items to restock
+          first.
         </p>
       </header>
 
@@ -51,13 +51,13 @@ export function TodayLedgerView({
         <div className="kpi-card js-stagger-card">
           <div className="kpi-label">Bills Saved Today</div>
           <div className="kpi-value">{summary?.billCount ?? 0}</div>
-          <div className="kpi-sub">Committed ACID receipts</div>
+          <div className="kpi-sub">Completed receipts</div>
         </div>
 
         <div className="kpi-card js-stagger-card">
           <div className="kpi-label">Units Sold Today</div>
           <div className="kpi-value">{summary?.itemsSoldCount ?? 0}</div>
-          <div className="kpi-sub">Deducted from shelf stock</div>
+          <div className="kpi-sub">Items billed today</div>
         </div>
       </div>
 

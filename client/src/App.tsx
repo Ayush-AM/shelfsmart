@@ -5,12 +5,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { BarChart3, Boxes, Cloud, ReceiptIndianRupee, Store } from 'lucide-react';
-import { api } from './api';
+import { BarChart3, Boxes, ReceiptIndianRupee, Store } from 'lucide-react';
+import { api, formatRupees } from './api';
 import { CounterView } from './components/CounterView';
 import { InventoryView } from './components/InventoryView';
 import { TodayLedgerView } from './components/TodayLedgerView';
-import type { Bill, HealthStatus, Item, TodaySummary } from './types';
+import type { Bill, Item, TodaySummary } from './types';
 
 type ActiveTab = 'counter' | 'stock' | 'today';
 
@@ -20,7 +20,6 @@ export function App() {
   const [bills, setBills] = useState<Bill[]>([]);
   const [todayBills, setTodayBills] = useState<Bill[]>([]);
   const [summary, setSummary] = useState<TodaySummary | null>(null);
-  const [health, setHealth] = useState<HealthStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
@@ -28,22 +27,19 @@ export function App() {
   const refreshAll = useCallback(async () => {
     try {
       setLoadError(null);
-      const [fetchedHealth, fetchedItems, fetchedSummary, fetchedBills] = await Promise.all([
-        api.getHealth(),
+      const [fetchedItems, fetchedSummary, fetchedBills] = await Promise.all([
         api.listItems(),
         api.getTodaySummary(),
         api.listBills(),
       ]);
       const fetchedTodayBills = await api.listBills(fetchedSummary.date);
-      setHealth(fetchedHealth);
       setItems(fetchedItems);
       setSummary(fetchedSummary);
       setBills(fetchedBills);
       setTodayBills(fetchedTodayBills);
     } catch {
-      setHealth(null);
       setLoadError(
-        'Unable to reach the ShelfSmart Cloud API. Check that the server is running and MONGODB_URI is configured.',
+        'Unable to load shop data. Please check your connection and try again.',
       );
     } finally {
       setLoading(false);
@@ -77,8 +73,6 @@ export function App() {
     return () => ctx.revert();
   }, [activeTab, loading]);
 
-  const isMongoConnected = Boolean(health?.database.connected);
-
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -87,8 +81,8 @@ export function App() {
             <Store size={20} />
           </div>
           <div style={{ minWidth: 0 }}>
-            <h1 className="brand-title">ShelfSmart Cloud</h1>
-            <p className="brand-date">{summary?.date ?? 'MongoDB Counter Ledger'}</p>
+            <h1 className="brand-title">ShelfSmart</h1>
+            <p className="brand-date">{summary?.date ?? 'Shop Counter'}</p>
           </div>
         </div>
 
@@ -123,14 +117,9 @@ export function App() {
         </nav>
 
         <div className="topbar-meta">
-          <div
-            className={`cloud-pill ${isMongoConnected ? 'is-online' : 'is-offline'}`}
-            role="status"
-            aria-label="MongoDB connection status"
-          >
-            <span className="cloud-dot" aria-hidden="true" />
-            <Cloud size={14} aria-hidden="true" />
-            <span>{isMongoConnected ? 'MongoDB Connected' : 'API Offline'}</span>
+          <div className="topbar-sales-pill" aria-label="Today's total sales">
+            <span>Today</span>
+            <strong>{formatRupees(summary?.totalSales ?? 0)}</strong>
           </div>
         </div>
       </header>
@@ -143,7 +132,7 @@ export function App() {
         )}
 
         {loading ? (
-          <div className="empty-state">Connecting to ShelfSmart Cloud...</div>
+          <div className="empty-state">Loading counter...</div>
         ) : activeTab === 'counter' ? (
           <CounterView items={items} recentBills={bills} onBillSaved={refreshAll} />
         ) : activeTab === 'stock' ? (

@@ -111,33 +111,22 @@ select {
   gap: 8px;
 }
 
-.cloud-pill {
+.topbar-sales-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: 8px;
+  padding: 6px 13px;
   border-radius: var(--radius-pill);
-  font-size: 0.78rem;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
 }
 
-.cloud-pill.is-online {
-  background: var(--color-success-soft);
-  color: var(--color-success);
-}
-
-.cloud-pill.is-offline {
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
-}
-
-.cloud-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-pill);
-  background: currentColor;
-  flex-shrink: 0;
+.topbar-sales-pill strong {
+  font-family: var(--font-mono);
+  font-weight: 600;
 }
 
 /* Navigation Tabs — single-line, zero scroll-jump */
