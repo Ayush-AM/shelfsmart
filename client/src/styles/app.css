@@ -1385,6 +1385,21 @@ select {
   }
 }
 
+@keyframes cardFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.js-stagger-card {
+  animation: cardFadeUp 0.28s var(--ease-smooth) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

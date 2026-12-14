@@ -3,9 +3,8 @@
  * slop test: pass
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { BarChart3, Boxes, ReceiptIndianRupee, Store, TrendingUp } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { BarChart3, Boxes, ReceiptIndianRupee, RefreshCw, Store, TrendingUp } from 'lucide-react';
 import { api, formatRupees } from './api';
 import { CounterView } from './components/CounterView';
 import { InsightsView } from './components/InsightsView';
@@ -27,7 +26,6 @@ export function App() {
   const [forecastLoading, setForecastLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const mainRef = useRef<HTMLDivElement>(null);
 
   const refreshForecast = useCallback(async () => {
     setForecastLoading(true);
@@ -42,30 +40,28 @@ export function App() {
   }, []);
 
   const refreshAll = useCallback(async () => {
-    try {
-      setLoadError(null);
-      const [fetchedItems, fetchedSummary, fetchedBills, fetchedPending, fetchedAnalytics] =
-        await Promise.all([
-          api.listItems(),
-          api.getTodaySummary(),
-          api.listBills(),
-          api.listBills(undefined, 'pending'),
-          api.getAnalytics(),
-        ]);
-      const fetchedTodayBills = await api.listBills(fetchedSummary.date);
-      setItems(fetchedItems);
-      setSummary(fetchedSummary);
-      setBills(fetchedBills);
-      setPendingBills(fetchedPending);
-      setTodayBills(fetchedTodayBills);
-      setAnalytics(fetchedAnalytics);
-    } catch {
-      setLoadError(
-        'Unable to load shop data. Please check your connection and try again.',
-      );
-    } finally {
-      setLoading(false);
+    setLoadError(null);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const data = await api.getBootstrap();
+        setItems(data.items);
+        setSummary(data.summary);
+        setBills(data.bills);
+        setPendingBills(data.pendingBills);
+        setTodayBills(data.todayBills);
+        setAnalytics(data.analytics);
+        setLoading(false);
+        return;
+      } catch {
+        if (attempt === 0) {
+          await new Promise((r) => window.setTimeout(r, 700));
+        }
+      }
     }
+    setLoadError(
+      'Unable to load shop data. Please check your connection and try again.',
+    );
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -77,29 +73,6 @@ export function App() {
       void refreshForecast();
     }
   }, [activeTab, forecast, forecastLoading, refreshForecast]);
-
-  useEffect(() => {
-    if (loading || !mainRef.current) return;
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        '.js-stagger-card',
-        { y: 14, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.42,
-          stagger: 0.07,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-        },
-      );
-    }, mainRef);
-
-    return () => ctx.revert();
-  }, [activeTab, loading]);
 
   return (
     <div className="app-shell">
@@ -161,10 +134,25 @@ export function App() {
         </div>
       </header>
 
-      <main ref={mainRef}>
+      <main>
         {loadError && (
-          <div className="alert alert-danger" role="alert">
+          <div
+            className="alert alert-danger"
+            role="alert"
+            style={{ justifyContent: 'space-between', alignItems: 'center' }}
+          >
             <span>{loadError}</span>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setLoading(true);
+                void refreshAll();
+              }}
+            >
+              <RefreshCw size={14} />
+              Retry
+            </button>
           </div>
         )}
 

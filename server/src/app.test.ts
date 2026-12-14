@@ -433,5 +433,14 @@ describe('ShelfSmart Cloud API (MongoDB ReplicaSet ACID Transactions)', () => {
     });
     expect(summaryAfter.totalPendingKhata).toBe(0);
     expect(summaryAfter.pendingKhataCount).toBe(0);
+
+    const bootstrapRes = await request(app).get('/api/bootstrap');
+    expect(bootstrapRes.status).toBe(200);
+    expect(bootstrapRes.body).toHaveProperty('items');
+    expect(bootstrapRes.body).toHaveProperty('summary');
+    expect(bootstrapRes.body).toHaveProperty('bills');
+    expect(bootstrapRes.body).toHaveProperty('todayBills');
+    expect(bootstrapRes.body).toHaveProperty('pendingBills');
+    expect(bootstrapRes.body).toHaveProperty('analytics');
   });
 });

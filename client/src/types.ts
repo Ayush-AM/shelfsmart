@@ -134,3 +134,12 @@ export interface StockForecast {
   priorityRestocks: RestockPredictionItem[];
   shopTips: string[];
 }
+
+export interface BootstrapPayload {
+  items: Item[];
+  summary: TodaySummary;
+  bills: Bill[];
+  todayBills: Bill[];
+  pendingBills: Bill[];
+  analytics: AnalyticsSummary;
+}

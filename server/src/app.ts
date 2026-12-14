@@ -244,6 +244,31 @@ export function createApp({ now = () => new Date(), serveStatic = false }: Creat
     }
   });
 
+  // Single-request bootstrap for instant initial counter load
+  app.get('/api/bootstrap', async (_req, res, next) => {
+    try {
+      const currentNow = now();
+      const [items, summary, bills, pendingBills, analytics] = await Promise.all([
+        listItems(),
+        getTodaySummary(currentNow),
+        listBills(),
+        listBills(undefined, 'pending'),
+        getShopAnalytics(currentNow),
+      ]);
+      const todayBills = await listBills(summary.date);
+      res.json({
+        items,
+        summary,
+        bills,
+        todayBills,
+        pendingBills,
+        analytics,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // Optional static serving for unified Node deployment
   if (serveStatic) {
     const clientDist = path.resolve(process.cwd(), '../client/dist');

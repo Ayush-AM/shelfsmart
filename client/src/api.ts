@@ -1,6 +1,7 @@
 import type {
   AnalyticsSummary,
   Bill,
+  BootstrapPayload,
   HealthStatus,
   Item,
   PaymentMode,
@@ -25,10 +26,19 @@ export class ApiError extends Error {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
-    ...init,
-  });
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 15_000);
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+      signal: controller.signal,
+      ...init,
+    });
+  } finally {
+    window.clearTimeout(timer);
+  }
 
   const payload = await res.json().catch(() => null);
 
@@ -136,5 +146,9 @@ export const api = {
 
   async getForecast(): Promise<StockForecast> {
     return requestJson<StockForecast>('/api/forecast');
+  },
+
+  async getBootstrap(): Promise<BootstrapPayload> {
+    return requestJson<BootstrapPayload>('/api/bootstrap');
   },
 };
