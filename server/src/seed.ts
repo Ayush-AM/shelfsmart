@@ -1,21 +1,20 @@
 import 'dotenv/config';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
-import { connectDatabase } from './db.js';
+import { connectDatabase, rupeesToPaise } from './db.js';
 import { ItemModel } from './models/Item.js';
-import { createItem } from './services/inventory.js';
 
 const STARTER_ITEMS = [
-  { name: 'Tata Salt 1 kg', price: 28, stock: 24 },
-  { name: 'Amul Taaza Milk 500 ml', price: 27, stock: 6 },
-  { name: 'Fortune Sunflower Oil 1 L', price: 148, stock: 11 },
-  { name: 'Aashirvaad Atta 5 kg', price: 245, stock: 4 },
-  { name: 'Parle-G Gold Biscuits', price: 20, stock: 32 },
-  { name: 'Red Label Tea 250 g', price: 142, stock: 3 },
-  { name: 'Maggi Masala 4-Pack', price: 56, stock: 15 },
-  { name: 'Colgate Strong Teeth 100 g', price: 68, stock: 2 },
-  { name: 'Dairy Milk Silk 60 g', price: 85, stock: 5 },
-  { name: 'Surf Excel Quick Wash 500 g', price: 110, stock: 9 },
+  { id: '660000000000000000000001', name: 'Tata Salt 1\u00A0kg', price: 28, stock: 24 },
+  { id: '660000000000000000000002', name: 'Amul Taaza Milk 500\u00A0ml', price: 27, stock: 6 },
+  { id: '660000000000000000000003', name: 'Fortune Sunflower Oil 1\u00A0L', price: 148, stock: 11 },
+  { id: '660000000000000000000004', name: 'Aashirvaad Atta 5\u00A0kg', price: 245, stock: 4 },
+  { id: '660000000000000000000005', name: 'Parle-G Gold Biscuits', price: 20, stock: 32 },
+  { id: '660000000000000000000006', name: 'Red Label Tea 250\u00A0g', price: 142, stock: 3 },
+  { id: '660000000000000000000007', name: 'Maggi Masala 4-Pack', price: 56, stock: 15 },
+  { id: '660000000000000000000008', name: 'Colgate Strong Teeth 100\u00A0g', price: 68, stock: 2 },
+  { id: '660000000000000000000009', name: 'Dairy Milk Silk 60\u00A0g', price: 85, stock: 5 },
+  { id: '660000000000000000000010', name: 'Surf Excel Quick Wash 500\u00A0g', price: 110, stock: 9 },
 ];
 
 export async function seedStarterItemsIfEmpty(): Promise<number> {
@@ -24,7 +23,13 @@ export async function seedStarterItemsIfEmpty(): Promise<number> {
 
   let inserted = 0;
   for (const item of STARTER_ITEMS) {
-    await createItem(item);
+    await ItemModel.create({
+      _id: new mongoose.Types.ObjectId(item.id),
+      name: item.name,
+      nameLower: item.name.toLowerCase(),
+      pricePaise: rupeesToPaise(item.price),
+      stock: item.stock,
+    });
     inserted += 1;
   }
   return inserted;

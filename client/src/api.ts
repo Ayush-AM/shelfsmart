@@ -28,15 +28,22 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
 
-  const payload = await res.json().catch(() => ({}));
+  const payload = await res.json().catch(() => null);
 
   if (!res.ok) {
     const err = payload?.error;
+    if (!err?.message) {
+      throw new ApiError(
+        res.status,
+        'SERVER_UNAVAILABLE',
+        'Server is starting up — please wait a moment and try again.',
+      );
+    }
     throw new ApiError(
       res.status,
-      err?.code ?? 'REQUEST_FAILED',
-      err?.message ?? `Request failed with status ${res.status}`,
-      err?.details?.shortages,
+      err.code ?? 'REQUEST_FAILED',
+      err.message,
+      err.details?.shortages,
     );
   }
 

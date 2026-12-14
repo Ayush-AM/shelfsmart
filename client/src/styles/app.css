@@ -459,6 +459,7 @@ select {
 .catalog-card {
   text-align: left;
   width: 100%;
+  height: 100%;
   padding: 13px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
@@ -466,6 +467,7 @@ select {
   cursor: pointer;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 8px;
   will-change: transform;
   transition:
@@ -498,6 +500,7 @@ select {
   font-size: 0.92rem;
   color: var(--color-ink);
   overflow-wrap: anywhere;
+  text-wrap: balance;
   min-width: 0;
 }
 
@@ -550,6 +553,11 @@ select {
   font-size: 0.9rem;
   overflow-wrap: anywhere;
   min-width: 0;
+}
+
+.bill-line-sub {
+  font-size: 0.8rem;
+  color: var(--color-ink-secondary);
 }
 
 .bill-line-controls {

@@ -124,6 +124,14 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
       await onBillSaved();
     } catch (err) {
       if (err instanceof ApiError) {
+        if (err.code === 'ITEM_NOT_FOUND') {
+          setDraftLines([]);
+          await onBillSaved();
+          setErrorMessage(
+            'Shelf items were updated. Please re-select your items and save again.',
+          );
+          return;
+        }
         setErrorMessage(err.message);
         setShortages(err.shortages ?? []);
       } else {
@@ -229,7 +237,7 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
                       <div className="bill-line-top">
                         <div>
                           <div className="bill-line-name">{item.name}</div>
-                          <div className="mono" style={{ fontSize: '0.78rem' }}>
+                          <div className="mono bill-line-sub">
                             {formatRupees(item.price)} each · {item.stock} available
                           </div>
                         </div>
