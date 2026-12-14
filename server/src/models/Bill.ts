@@ -1,0 +1,77 @@
+import mongoose, { Schema, type InferSchemaType, type Model } from 'mongoose';
+
+const billLineItemSchema = new Schema(
+  {
+    itemId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Item',
+      required: true,
+    },
+    itemName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    unitPricePaise: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    quantity: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    lineTotalPaise: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+  },
+  { _id: false },
+);
+
+const billSchema = new Schema(
+  {
+    billNumber: {
+      type: String,
+      required: true,
+      unique: true,
+    },
+    customerName: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: 120,
+    },
+    totalPaise: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    businessDate: {
+      type: String,
+      required: true,
+      index: true,
+    },
+    items: {
+      type: [billLineItemSchema],
+      required: true,
+      validate: {
+        validator: (val: unknown[]) => Array.isArray(val) && val.length > 0,
+        message: 'A bill must include at least one item',
+      },
+    },
+  },
+  {
+    timestamps: true,
+  },
+);
+
+export type BillDocument = InferSchemaType<typeof billSchema> & {
+  _id: mongoose.Types.ObjectId;
+};
+
+export const BillModel: Model<BillDocument> =
+  (mongoose.models.Bill as Model<BillDocument> | undefined) ??
+  mongoose.model<BillDocument>('Bill', billSchema);
