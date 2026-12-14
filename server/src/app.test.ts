@@ -285,4 +285,46 @@ describe('ShelfSmart Cloud API (MongoDB ReplicaSet ACID Transactions)', () => {
       }
     }
   });
+
+  it('supports optional GST rate with CGST/SGST split and defaults to 0 when omitted', async () => {
+    const tea = (
+      await request(app).post('/api/items').send({ name: 'Assam Tea', price: 100, stock: 10 })
+    ).body.item;
+
+    // 1. Bill with optional 18% GST
+    const gstBillRes = await request(app)
+      .post('/api/bills')
+      .send({
+        customerName: 'Vikram',
+        gstRate: 18,
+        items: [{ itemId: tea.id, quantity: 1 }],
+      });
+
+    expect(gstBillRes.status).toBe(201);
+    expect(gstBillRes.body.bill).toMatchObject({
+      subtotal: 100,
+      gstRate: 18,
+      gstAmount: 18,
+      cgst: 9,
+      sgst: 9,
+      total: 118,
+    });
+
+    // 2. Bill without GST (omitted -> 0%)
+    const noGstBillRes = await request(app)
+      .post('/api/bills')
+      .send({
+        items: [{ itemId: tea.id, quantity: 1 }],
+      });
+
+    expect(noGstBillRes.status).toBe(201);
+    expect(noGstBillRes.body.bill).toMatchObject({
+      subtotal: 100,
+      gstRate: 0,
+      gstAmount: 0,
+      cgst: 0,
+      sgst: 0,
+      total: 100,
+    });
+  });
 });

@@ -22,6 +22,13 @@ export interface BillDTO {
   id: string;
   billNumber: string;
   customerName: string | null;
+  subtotal: number;
+  subtotalPaise: number;
+  gstRate: number;
+  gstAmount: number;
+  gstAmountPaise: number;
+  cgst: number;
+  sgst: number;
   total: number;
   totalPaise: number;
   businessDate: string;

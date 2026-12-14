@@ -42,6 +42,13 @@ const updateItemSchema = z
 
 const createBillSchema = z.object({
   customerName: z.string().trim().max(120).optional().nullable(),
+  gstRate: z
+    .number({ invalid_type_error: 'GST rate must be a number' })
+    .finite()
+    .min(0, 'GST cannot be negative')
+    .max(28, 'GST cannot exceed 28%')
+    .optional()
+    .default(0),
   items: z
     .array(
       z.object({

@@ -155,6 +155,15 @@ export function TodayLedgerView({
                         <span className="mono">{formatRupees(line.lineTotal)}</span>
                       </div>
                     ))}
+                    {bill.gstRate > 0 && (
+                      <div className="bill-history-line bill-history-gst">
+                        <span>
+                          GST {bill.gstRate}% (CGST {formatRupees(bill.cgst)} + SGST{' '}
+                          {formatRupees(bill.sgst)})
+                        </span>
+                        <span className="mono">{formatRupees(bill.gstAmount)}</span>
+                      </div>
+                    )}
                   </div>
                 </article>
               ))}

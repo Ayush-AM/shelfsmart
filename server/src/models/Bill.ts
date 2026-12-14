@@ -44,6 +44,22 @@ const billSchema = new Schema(
       trim: true,
       maxlength: 120,
     },
+    subtotalPaise: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    gstRate: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 28,
+    },
+    gstAmountPaise: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     totalPaise: {
       type: Number,
       required: true,

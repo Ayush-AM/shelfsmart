@@ -10,6 +10,9 @@ type LeanBillDoc = {
   _id: mongoose.Types.ObjectId;
   billNumber: string;
   customerName?: string | null;
+  subtotalPaise?: number;
+  gstRate?: number;
+  gstAmountPaise?: number;
   totalPaise: number;
   businessDate: string;
   createdAt: Date | string;
@@ -23,10 +26,22 @@ type LeanBillDoc = {
 };
 
 function mapBillDoc(doc: LeanBillDoc): BillDTO {
+  const gstAmountPaise = doc.gstAmountPaise ?? 0;
+  const subtotalPaise = doc.subtotalPaise ?? doc.totalPaise - gstAmountPaise;
+  const cgstPaise = Math.floor(gstAmountPaise / 2);
+  const sgstPaise = gstAmountPaise - cgstPaise;
+
   return {
     id: doc._id.toString(),
     billNumber: doc.billNumber,
     customerName: doc.customerName ?? null,
+    subtotal: paiseToRupees(subtotalPaise),
+    subtotalPaise,
+    gstRate: doc.gstRate ?? 0,
+    gstAmount: paiseToRupees(gstAmountPaise),
+    gstAmountPaise,
+    cgst: paiseToRupees(cgstPaise),
+    sgst: paiseToRupees(sgstPaise),
     total: paiseToRupees(doc.totalPaise),
     totalPaise: doc.totalPaise,
     businessDate: doc.businessDate,
@@ -67,6 +82,7 @@ export async function listBills(businessDate?: string): Promise<BillDTO[]> {
 export async function createBill(
   input: {
     customerName?: string | null;
+    gstRate?: number;
     items: Array<{ itemId: string; quantity: number }>;
   },
   now: Date = new Date(),
@@ -172,13 +188,19 @@ export async function createBill(
       const todayCount = await BillModel.countDocuments({ businessDate }).session(session);
       const sequence = String(todayCount + 1).padStart(4, '0');
       const billNumber = `SS-${compactDate}-${sequence}`;
-      const totalPaise = resolvedLines.reduce((sum, l) => sum + l.lineTotalPaise, 0);
+      const subtotalPaise = resolvedLines.reduce((sum, l) => sum + l.lineTotalPaise, 0);
+      const gstRate = input.gstRate ?? 0;
+      const gstAmountPaise = gstRate > 0 ? Math.round((subtotalPaise * gstRate) / 100) : 0;
+      const totalPaise = subtotalPaise + gstAmountPaise;
 
       const [billDoc] = await BillModel.create(
         [
           {
             billNumber,
             customerName: cleanCustomer,
+            subtotalPaise,
+            gstRate,
+            gstAmountPaise,
             totalPaise,
             businessDate,
             items: resolvedLines.map((line) => ({

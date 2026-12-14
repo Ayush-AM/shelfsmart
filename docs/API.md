@@ -46,14 +46,15 @@ Updates `name`, `price`, and/or `stock` for a MongoDB ObjectId. Returns `200 OK`
 Lists recent bills (`limit 50`, newest first). Supports optional `?date=YYYY-MM-DD` to fetch all bills for a specific `businessDate`.
 
 ### `POST /api/bills`
-Creates a bill and deducts stock inside a MongoDB ACID transaction (`session.withTransaction`).
+Creates a bill and deducts stock inside a MongoDB ACID transaction (`session.withTransaction`). Supports optional `gstRate` (`0`–`28`, default `0`) and calculates `subtotal`, `gstAmount`, `cgst`, `sgst`, and `total` in integer paise.
 
 **Request Body:**
 ```json
 {
   "customerName": "Ramesh",
+  "gstRate": 18,
   "items": [
-    { "itemId": "675d4a1b9e2c4f0012345678", "quantity": 2 }
+    { "itemId": "660000000000000000000001", "quantity": 2 }
   ]
 }
 ```

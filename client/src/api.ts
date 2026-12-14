@@ -97,6 +97,7 @@ export const api = {
 
   async createBill(input: {
     customerName?: string;
+    gstRate?: number;
     items: Array<{ itemId: string; quantity: number }>;
   }): Promise<Bill> {
     const data = await requestJson<{ bill: Bill }>('/api/bills', {

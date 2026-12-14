@@ -32,6 +32,8 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
   const [shortages, setShortages] = useState<StockShortageDetail[]>([]);
   const [lastSavedBill, setLastSavedBill] = useState<Bill | null>(null);
   const [printingBill, setPrintingBill] = useState<Bill | null>(null);
+  const [applyGst, setApplyGst] = useState(false);
+  const [gstRate, setGstRate] = useState(18);
 
   const handlePrintBill = (bill: Bill) => {
     setPrintingBill(bill);
@@ -88,17 +90,24 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
   const clearBill = () => {
     setDraftLines([]);
     setCustomerName('');
+    setApplyGst(false);
     setErrorMessage(null);
     setShortages([]);
   };
 
-  const billTotalPaise = useMemo(() => {
+  const subtotalPaise = useMemo(() => {
     return draftLines.reduce((sum, line) => {
       const item = itemById.get(line.itemId);
       const qty = line.quantity <= 0 ? 1 : line.quantity;
       return sum + (item ? item.pricePaise * qty : 0);
     }, 0);
   }, [draftLines, itemById]);
+
+  const effectiveGstRate = applyGst && Number.isFinite(gstRate) ? Math.min(28, Math.max(0, gstRate)) : 0;
+  const gstAmountPaise = effectiveGstRate > 0 ? Math.round((subtotalPaise * effectiveGstRate) / 100) : 0;
+  const cgstPaise = Math.floor(gstAmountPaise / 2);
+  const sgstPaise = gstAmountPaise - cgstPaise;
+  const billTotalPaise = subtotalPaise + gstAmountPaise;
 
   const handleSaveBill = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,11 +125,13 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
       }));
       const saved = await api.createBill({
         customerName: customerName.trim() || undefined,
+        gstRate: effectiveGstRate,
         items: normalizedItems,
       });
       setLastSavedBill(saved);
       setDraftLines([]);
       setCustomerName('');
+      setApplyGst(false);
       await onBillSaved();
     } catch (err) {
       if (err instanceof ApiError) {
@@ -313,7 +324,67 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
               </div>
             )}
 
+            <div className="gst-box">
+              <label className="gst-toggle-row">
+                <input
+                  type="checkbox"
+                  checked={applyGst}
+                  onChange={(e) => setApplyGst(e.target.checked)}
+                />
+                <span>Add GST (optional)</span>
+              </label>
+
+              {applyGst && (
+                <div className="gst-slab-row">
+                  {[5, 12, 18, 28].map((slab) => (
+                    <button
+                      key={slab}
+                      type="button"
+                      className={`gst-slab-pill ${gstRate === slab ? 'is-selected' : ''}`}
+                      onClick={() => setGstRate(slab)}
+                    >
+                      {slab}%
+                    </button>
+                  ))}
+                  <label className="gst-custom-wrap">
+                    <input
+                      type="number"
+                      min={0}
+                      max={28}
+                      step="0.5"
+                      className="gst-custom-input mono"
+                      value={gstRate}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (!Number.isNaN(val)) {
+                          setGstRate(Math.min(28, Math.max(0, val)));
+                        }
+                      }}
+                      aria-label="Custom GST percentage"
+                    />
+                    <span className="mono">%</span>
+                  </label>
+                </div>
+              )}
+            </div>
+
             <hr className="bill-divider" />
+
+            {applyGst && effectiveGstRate > 0 && (
+              <div className="gst-breakdown">
+                <div className="gst-summary-row">
+                  <span>Subtotal</span>
+                  <span className="mono">{formatRupees(subtotalPaise / 100)}</span>
+                </div>
+                <div className="gst-summary-row">
+                  <span>
+                    GST ({effectiveGstRate}% · CGST {formatRupees(cgstPaise / 100)} + SGST{' '}
+                    {formatRupees(sgstPaise / 100)})
+                  </span>
+                  <span className="mono">{formatRupees(gstAmountPaise / 100)}</span>
+                </div>
+              </div>
+            )}
 
             <div className="bill-total-row">
               <span className="bill-total-label">Total Payable</span>
@@ -429,6 +500,15 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
                       <span className="mono">{formatRupees(line.lineTotal)}</span>
                     </div>
                   ))}
+                  {bill.gstRate > 0 && (
+                    <div className="bill-history-line bill-history-gst">
+                      <span>
+                        GST {bill.gstRate}% (CGST {formatRupees(bill.cgst)} + SGST{' '}
+                        {formatRupees(bill.sgst)})
+                      </span>
+                      <span className="mono">{formatRupees(bill.gstAmount)}</span>
+                    </div>
+                  )}
                 </div>
               </article>
             ))}
@@ -453,6 +533,22 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
             </div>
           ))}
           <hr />
+          {printingBill.gstRate > 0 && (
+            <>
+              <div className="print-receipt-row">
+                <span>Subtotal</span>
+                <span className="mono">{formatRupees(printingBill.subtotal)}</span>
+              </div>
+              <div className="print-receipt-row">
+                <span>CGST ({printingBill.gstRate / 2}%)</span>
+                <span className="mono">{formatRupees(printingBill.cgst)}</span>
+              </div>
+              <div className="print-receipt-row">
+                <span>SGST ({printingBill.gstRate / 2}%)</span>
+                <span className="mono">{formatRupees(printingBill.sgst)}</span>
+              </div>
+            </>
+          )}
           <div className="print-receipt-row">
             <strong>Total</strong>
             <strong className="mono">{formatRupees(printingBill.total)}</strong>
