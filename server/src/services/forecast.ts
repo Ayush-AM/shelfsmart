@@ -169,8 +169,8 @@ export async function generateStockForecast(
 
   const itemById = new Map(snapshots.map((s) => [s.id, s]));
   const ai = new GoogleGenAI({ apiKey });
-  const preferredModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3-flash-preview';
-  const modelCandidates = Array.from(new Set([preferredModel, 'gemini-2.5-flash']));
+  const preferredModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
+  const modelCandidates = Array.from(new Set([preferredModel, 'gemini-3.5-flash-lite', 'gemini-3.5-flash']));
 
   const prompt = [
     'You are a retail inventory analyst advising a small shopkeeper.',
