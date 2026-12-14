@@ -8,5 +8,6 @@ server/.env
 client/.env
 coverage/
 *.tsbuildinfo
+.vercel
 .DS_Store
 Thumbs.db
