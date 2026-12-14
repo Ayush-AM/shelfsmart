@@ -1,12 +1,11 @@
 import { createApp } from '../server/dist/app.js';
 import { connectDatabase, getDatabaseHealth } from '../server/dist/db.js';
-import { BillModel } from '../server/dist/models/Bill.js';
-import { ItemModel } from '../server/dist/models/Item.js';
 import { seedStarterItemsIfEmpty } from '../server/dist/seed.js';
 
 const app = createApp({ serveStatic: false });
 
 let readyPromise = null;
+let seededOnce = false;
 
 async function ensureReady() {
   if (getDatabaseHealth().connected) return;
@@ -14,9 +13,9 @@ async function ensureReady() {
   if (!readyPromise) {
     readyPromise = (async () => {
       await connectDatabase();
-      await Promise.all([ItemModel.syncIndexes(), BillModel.syncIndexes()]);
-      if (process.env.SKIP_AUTO_SEED !== '1') {
+      if (!seededOnce && process.env.SKIP_AUTO_SEED !== '1') {
         await seedStarterItemsIfEmpty();
+        seededOnce = true;
       }
     })().finally(() => {
       readyPromise = null;

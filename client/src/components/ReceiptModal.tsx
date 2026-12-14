@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { jsPDF } from 'jspdf';
 import { Check, Copy, Download, Printer, X } from 'lucide-react';
 import { formatRupees } from '../api';
 import type { Bill } from '../types';
@@ -15,6 +16,10 @@ function formatPaymentLabel(bill: Bill): string {
       : `Udhaar (Paid via ${(bill.settledVia ?? 'cash').toUpperCase()})`;
   }
   return bill.paymentMode.toUpperCase();
+}
+
+function formatPdfInr(amount: number): string {
+  return `Rs. ${amount.toFixed(2)}`;
 }
 
 function buildReceiptPlainText(bill: Bill): string {
@@ -54,17 +59,87 @@ export function ReceiptModal({ bill, onClose }: ReceiptModalProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const handleDownload = () => {
-    const text = buildReceiptPlainText(bill);
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `receipt-${bill.billNumber}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+  const handleDownloadPdf = () => {
+    const estimatedHeight = Math.max(
+      115,
+      78 + bill.items.length * 12 + (bill.gstRate > 0 ? 18 : 0),
+    );
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: [80, estimatedHeight],
+    });
+
+    const left = 6;
+    const right = 74;
+    let y = 10;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.text('ShelfSmart', 40, y, { align: 'center' });
+    y += 5;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.text(bill.billNumber, 40, y, { align: 'center' });
+    y += 4;
+    doc.text(bill.businessDate, 40, y, { align: 'center' });
+    y += 6;
+
+    doc.text('Customer:', left, y);
+    doc.text(bill.customerName || 'Walk-in', right, y, { align: 'right' });
+    y += 4.5;
+
+    doc.text('Payment:', left, y);
+    doc.text(formatPaymentLabel(bill), right, y, { align: 'right' });
+    y += 4.5;
+
+    doc.setLineDashPattern([1.5, 1.5], 0);
+    doc.line(left, y, right, y);
+    y += 5;
+
+    for (const line of bill.items) {
+      const wrappedName = doc.splitTextToSize(line.itemName, 44) as string[];
+      doc.setFont('helvetica', 'bold');
+      doc.text(wrappedName, left, y);
+      doc.text(formatPdfInr(line.lineTotal), right, y, { align: 'right' });
+      y += wrappedName.length * 3.8;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.text(`${line.quantity} x ${formatPdfInr(line.unitPrice)}`, left, y);
+      doc.setFontSize(8.5);
+      y += 5;
+    }
+
+    doc.line(left, y, right, y);
+    y += 5;
+
+    if (bill.gstRate > 0) {
+      doc.text('Subtotal', left, y);
+      doc.text(formatPdfInr(bill.subtotal), right, y, { align: 'right' });
+      y += 4.5;
+
+      doc.text(`CGST (${bill.gstRate / 2}%)`, left, y);
+      doc.text(formatPdfInr(bill.cgst), right, y, { align: 'right' });
+      y += 4.5;
+
+      doc.text(`SGST (${bill.gstRate / 2}%)`, left, y);
+      doc.text(formatPdfInr(bill.sgst), right, y, { align: 'right' });
+      y += 5;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('TOTAL', left, y);
+    doc.text(formatPdfInr(bill.total), right, y, { align: 'right' });
+    y += 8;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.text('Thank you for shopping with us!', 40, y, { align: 'center' });
+
+    doc.save(`receipt-${bill.billNumber}.pdf`);
   };
 
   const handleCopy = async () => {
@@ -164,9 +239,9 @@ export function ReceiptModal({ bill, onClose }: ReceiptModalProps) {
             {copied ? <Check size={15} /> : <Copy size={15} />}
             {copied ? 'Copied' : 'Copy'}
           </button>
-          <button type="button" className="btn btn-secondary" onClick={handleDownload}>
+          <button type="button" className="btn btn-secondary" onClick={handleDownloadPdf}>
             <Download size={15} />
-            Download
+            Download PDF
           </button>
           <button type="button" className="btn btn-primary" onClick={() => window.print()}>
             <Printer size={15} />
