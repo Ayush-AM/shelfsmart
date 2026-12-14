@@ -74,6 +74,27 @@ const billSchema = new Schema(
       type: Number,
       default: 0,
     },
+    paymentMode: {
+      type: String,
+      enum: ['cash', 'upi', 'udhaar'],
+      default: 'cash',
+      index: true,
+    },
+    paymentStatus: {
+      type: String,
+      enum: ['paid', 'pending'],
+      default: 'paid',
+      index: true,
+    },
+    settledAt: {
+      type: Date,
+      default: null,
+    },
+    settledVia: {
+      type: String,
+      enum: ['cash', 'upi', null],
+      default: null,
+    },
     businessDate: {
       type: String,
       required: true,

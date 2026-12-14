@@ -3,6 +3,8 @@ import type {
   Bill,
   HealthStatus,
   Item,
+  PaymentMode,
+  PaymentStatus,
   StockForecast,
   StockShortageDetail,
   TodaySummary,
@@ -94,8 +96,11 @@ export const api = {
     return data.item;
   },
 
-  async listBills(date?: string): Promise<Bill[]> {
-    const qs = date ? `?date=${encodeURIComponent(date)}` : '';
+  async listBills(date?: string, status?: PaymentStatus): Promise<Bill[]> {
+    const params = new URLSearchParams();
+    if (date) params.set('date', date);
+    if (status) params.set('status', status);
+    const qs = params.toString() ? `?${params.toString()}` : '';
     const data = await requestJson<{ bills: Bill[] }>(`/api/bills${qs}`);
     return data.bills;
   },
@@ -103,11 +108,20 @@ export const api = {
   async createBill(input: {
     customerName?: string;
     gstRate?: number;
+    paymentMode?: PaymentMode;
     items: Array<{ itemId: string; quantity: number }>;
   }): Promise<Bill> {
     const data = await requestJson<{ bill: Bill }>('/api/bills', {
       method: 'POST',
       body: JSON.stringify(input),
+    });
+    return data.bill;
+  },
+
+  async settleBill(id: string, settledVia: 'cash' | 'upi' = 'cash'): Promise<Bill> {
+    const data = await requestJson<{ bill: Bill }>(`/api/bills/${id}/settle`, {
+      method: 'PATCH',
+      body: JSON.stringify({ settledVia }),
     });
     return data.bill;
   },

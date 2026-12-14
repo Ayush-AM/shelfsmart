@@ -10,7 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ApiError, api, formatRupees } from '../api';
-import type { Bill, Item, StockShortageDetail } from '../types';
+import type { Bill, Item, PaymentMode, StockShortageDetail } from '../types';
 
 interface CounterViewProps {
   items: Item[];
@@ -34,6 +34,7 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
   const [printingBill, setPrintingBill] = useState<Bill | null>(null);
   const [applyGst, setApplyGst] = useState(false);
   const [gstRate, setGstRate] = useState(18);
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('cash');
 
   const handlePrintBill = (bill: Bill) => {
     setPrintingBill(bill);
@@ -91,6 +92,7 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
     setDraftLines([]);
     setCustomerName('');
     setApplyGst(false);
+    setPaymentMode('cash');
     setErrorMessage(null);
     setShortages([]);
   };
@@ -113,6 +115,11 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
     e.preventDefault();
     if (draftLines.length === 0) return;
 
+    if (paymentMode === 'udhaar' && !customerName.trim()) {
+      setErrorMessage('Customer name is required for Udhaar (credit) bills.');
+      return;
+    }
+
     setSubmitting(true);
     setErrorMessage(null);
     setShortages([]);
@@ -126,12 +133,14 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
       const saved = await api.createBill({
         customerName: customerName.trim() || undefined,
         gstRate: effectiveGstRate,
+        paymentMode,
         items: normalizedItems,
       });
       setLastSavedBill(saved);
       setDraftLines([]);
       setCustomerName('');
       setApplyGst(false);
+      setPaymentMode('cash');
       await onBillSaved();
     } catch (err) {
       if (err instanceof ApiError) {
@@ -214,17 +223,46 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
           <form onSubmit={handleSaveBill}>
             <div style={{ marginBottom: 12 }}>
               <label className="field-label" htmlFor="customer-name">
-                Customer Name (optional)
+                {paymentMode === 'udhaar'
+                  ? 'Customer Name (required for Udhaar)'
+                  : 'Customer Name (optional)'}
               </label>
               <input
                 id="customer-name"
                 type="text"
                 className="field-input"
-                placeholder="Walk-in customer"
+                placeholder={
+                  paymentMode === 'udhaar' ? 'Enter customer name' : 'Walk-in customer'
+                }
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 maxLength={120}
               />
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <span className="field-label">Payment Mode</span>
+              <div className="payment-mode-row" role="group" aria-label="Payment mode">
+                {(
+                  [
+                    { id: 'cash', label: 'Cash' },
+                    { id: 'upi', label: 'UPI' },
+                    { id: 'udhaar', label: 'Udhaar' },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    className={`payment-mode-btn ${paymentMode === mode.id ? 'is-selected' : ''}`}
+                    onClick={() => {
+                      setPaymentMode(mode.id);
+                      setErrorMessage(null);
+                    }}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {draftLines.length === 0 ? (
@@ -477,6 +515,22 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
                   <div>
                     <strong className="mono">{bill.billNumber}</strong>
                     {bill.customerName ? ` · ${bill.customerName}` : ' · Walk-in'}
+                    <span
+                      className={`badge ${
+                        bill.paymentStatus === 'pending'
+                          ? 'badge-low'
+                          : 'badge-ok'
+                      }`}
+                      style={{ marginLeft: 8 }}
+                    >
+                      {bill.paymentMode === 'udhaar'
+                        ? bill.paymentStatus === 'pending'
+                          ? 'Udhaar · Pending'
+                          : `Udhaar · Paid (${(bill.settledVia ?? 'cash').toUpperCase()})`
+                        : bill.paymentMode === 'upi'
+                          ? 'UPI'
+                          : 'Cash'}
+                    </span>
                   </div>
                   <div className="inventory-actions">
                     <strong className="mono">{formatRupees(bill.total)}</strong>
@@ -523,6 +577,14 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
             {printingBill.billNumber} · {printingBill.businessDate}
           </p>
           <p>Customer: {printingBill.customerName || 'Walk-in'}</p>
+          <p>
+            Payment:{' '}
+            {printingBill.paymentMode === 'udhaar'
+              ? printingBill.paymentStatus === 'pending'
+                ? 'Udhaar (Pending)'
+                : `Udhaar (Paid via ${(printingBill.settledVia ?? 'cash').toUpperCase()})`
+              : printingBill.paymentMode.toUpperCase()}
+          </p>
           <hr />
           {printingBill.items.map((line, idx) => (
             <div key={idx} className="print-receipt-row">

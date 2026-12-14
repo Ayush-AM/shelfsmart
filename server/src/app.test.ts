@@ -368,4 +368,70 @@ describe('ShelfSmart Cloud API (MongoDB ReplicaSet ACID Transactions)', () => {
     expect(analytics.averageMarginPercent).toBe(20);
     expect(analytics.topSellingItems[0].profit).toBe(40);
   });
+
+  it('tracks Cash / UPI / Udhaar payment modes and settles Pending Khata bills', async () => {
+    const item = (
+      await request(app)
+        .post('/api/items')
+        .send({ name: 'Sugar 1 kg', costPrice: 40, price: 50, stock: 20 })
+    ).body.item;
+
+    // Udhaar without customer name must be rejected
+    const missingCustomerRes = await request(app)
+      .post('/api/bills')
+      .send({
+        paymentMode: 'udhaar',
+        items: [{ itemId: item.id, quantity: 1 }],
+      });
+    expect(missingCustomerRes.status).toBe(400);
+
+    // Cash (₹100), UPI (₹200), Udhaar (₹150 for Suresh)
+    await request(app)
+      .post('/api/bills')
+      .send({ paymentMode: 'cash', items: [{ itemId: item.id, quantity: 2 }] });
+    await request(app)
+      .post('/api/bills')
+      .send({ paymentMode: 'upi', items: [{ itemId: item.id, quantity: 4 }] });
+    const udhaarRes = await request(app)
+      .post('/api/bills')
+      .send({
+        customerName: 'Suresh',
+        paymentMode: 'udhaar',
+        items: [{ itemId: item.id, quantity: 3 }],
+      });
+
+    expect(udhaarRes.status).toBe(201);
+    expect(udhaarRes.body.bill.paymentMode).toBe('udhaar');
+    expect(udhaarRes.body.bill.paymentStatus).toBe('pending');
+
+    const summaryBefore = (await request(app).get('/api/summary/today')).body;
+    expect(summaryBefore.paymentBreakdown).toEqual({
+      cash: 100,
+      upi: 200,
+      udhaarPending: 150,
+    });
+    expect(summaryBefore.totalPendingKhata).toBe(150);
+    expect(summaryBefore.pendingKhataCount).toBe(1);
+
+    const pendingList = (await request(app).get('/api/bills?status=pending')).body.bills;
+    expect(pendingList).toHaveLength(1);
+    expect(pendingList[0].customerName).toBe('Suresh');
+
+    // Settle Udhaar via UPI
+    const settleRes = await request(app)
+      .patch(`/api/bills/${udhaarRes.body.bill.id}/settle`)
+      .send({ settledVia: 'upi' });
+    expect(settleRes.status).toBe(200);
+    expect(settleRes.body.bill.paymentStatus).toBe('paid');
+    expect(settleRes.body.bill.settledVia).toBe('upi');
+
+    const summaryAfter = (await request(app).get('/api/summary/today')).body;
+    expect(summaryAfter.paymentBreakdown).toEqual({
+      cash: 100,
+      upi: 350,
+      udhaarPending: 0,
+    });
+    expect(summaryAfter.totalPendingKhata).toBe(0);
+    expect(summaryAfter.pendingKhataCount).toBe(0);
+  });
 });

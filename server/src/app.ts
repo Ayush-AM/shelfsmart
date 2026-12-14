@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { getDatabaseHealth } from './db.js';
 import { AppError } from './errors.js';
 import { createItem, listItems, updateItem } from './services/inventory.js';
-import { createBill, getTodaySummary, listBills } from './services/billing.js';
+import { createBill, getTodaySummary, listBills, settleBill } from './services/billing.js';
 import { getShopAnalytics } from './services/analytics.js';
 import { generateStockForecast } from './services/forecast.js';
 
@@ -52,26 +52,38 @@ const updateItemSchema = z
     { message: 'At least one field (name, costPrice, price, or stock) must be provided' },
   );
 
-const createBillSchema = z.object({
-  customerName: z.string().trim().max(120).optional().nullable(),
-  gstRate: z
-    .number({ invalid_type_error: 'GST rate must be a number' })
-    .finite()
-    .min(0, 'GST cannot be negative')
-    .max(28, 'GST cannot exceed 28%')
-    .optional()
-    .default(0),
-  items: z
-    .array(
-      z.object({
-        itemId: z.string().trim().min(1, 'Item ID is required'),
-        quantity: z
-          .number()
-          .int('Quantity must be a whole number')
-          .positive('Quantity must be at least 1'),
-      }),
-    )
-    .min(1, 'A bill must include at least one item'),
+const createBillSchema = z
+  .object({
+    customerName: z.string().trim().max(120).optional().nullable(),
+    gstRate: z
+      .number({ invalid_type_error: 'GST rate must be a number' })
+      .finite()
+      .min(0, 'GST cannot be negative')
+      .max(28, 'GST cannot exceed 28%')
+      .optional()
+      .default(0),
+    paymentMode: z.enum(['cash', 'upi', 'udhaar']).optional().default('cash'),
+    items: z
+      .array(
+        z.object({
+          itemId: z.string().trim().min(1, 'Item ID is required'),
+          quantity: z
+            .number()
+            .int('Quantity must be a whole number')
+            .positive('Quantity must be at least 1'),
+        }),
+      )
+      .min(1, 'A bill must include at least one item'),
+  })
+  .refine(
+    (data) =>
+      data.paymentMode !== 'udhaar' ||
+      Boolean(data.customerName && data.customerName.trim().length > 0),
+    { message: 'Customer name is required for Udhaar (credit) bills.' },
+  );
+
+const settleBillSchema = z.object({
+  settledVia: z.enum(['cash', 'upi']).optional().default('cash'),
 });
 
 export interface CreateAppOptions {
@@ -157,7 +169,11 @@ export function createApp({ now = () => new Date(), serveStatic = false }: Creat
         typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
           ? req.query.date
           : undefined;
-      const bills = await listBills(date);
+      const status =
+        req.query.status === 'pending' || req.query.status === 'paid'
+          ? req.query.status
+          : undefined;
+      const bills = await listBills(date, status);
       res.json({ bills });
     } catch (err) {
       next(err);
@@ -177,6 +193,23 @@ export function createApp({ now = () => new Date(), serveStatic = false }: Creat
       }
       const bill = await createBill(parsed.data, now());
       res.status(201).json({ bill });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.patch('/api/bills/:id/settle', async (req, res, next) => {
+    try {
+      const parsed = settleBillSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message ?? 'Invalid settle payload',
+        );
+      }
+      const bill = await settleBill(req.params.id, parsed.data.settledVia, now());
+      res.json({ bill });
     } catch (err) {
       next(err);
     }

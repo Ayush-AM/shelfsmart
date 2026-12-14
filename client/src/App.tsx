@@ -20,6 +20,7 @@ export function App() {
   const [items, setItems] = useState<Item[]>([]);
   const [bills, setBills] = useState<Bill[]>([]);
   const [todayBills, setTodayBills] = useState<Bill[]>([]);
+  const [pendingBills, setPendingBills] = useState<Bill[]>([]);
   const [summary, setSummary] = useState<TodaySummary | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [forecast, setForecast] = useState<StockForecast | null>(null);
@@ -43,16 +44,19 @@ export function App() {
   const refreshAll = useCallback(async () => {
     try {
       setLoadError(null);
-      const [fetchedItems, fetchedSummary, fetchedBills, fetchedAnalytics] = await Promise.all([
-        api.listItems(),
-        api.getTodaySummary(),
-        api.listBills(),
-        api.getAnalytics(),
-      ]);
+      const [fetchedItems, fetchedSummary, fetchedBills, fetchedPending, fetchedAnalytics] =
+        await Promise.all([
+          api.listItems(),
+          api.getTodaySummary(),
+          api.listBills(),
+          api.listBills(undefined, 'pending'),
+          api.getAnalytics(),
+        ]);
       const fetchedTodayBills = await api.listBills(fetchedSummary.date);
       setItems(fetchedItems);
       setSummary(fetchedSummary);
       setBills(fetchedBills);
+      setPendingBills(fetchedPending);
       setTodayBills(fetchedTodayBills);
       setAnalytics(fetchedAnalytics);
     } catch {
@@ -174,6 +178,7 @@ export function App() {
           <TodayLedgerView
             summary={summary}
             todayBills={todayBills}
+            pendingBills={pendingBills}
             onRestocked={refreshAll}
           />
         ) : (

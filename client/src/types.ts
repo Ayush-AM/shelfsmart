@@ -1,3 +1,6 @@
+export type PaymentMode = 'cash' | 'upi' | 'udhaar';
+export type PaymentStatus = 'paid' | 'pending';
+
 export interface Item {
   id: string;
   name: string;
@@ -37,6 +40,10 @@ export interface Bill {
   totalPaise: number;
   profit: number;
   profitPaise: number;
+  paymentMode: PaymentMode;
+  paymentStatus: PaymentStatus;
+  settledAt: string | null;
+  settledVia: 'cash' | 'upi' | null;
   businessDate: string;
   createdAt: string;
   items: BillLineItem[];
@@ -50,6 +57,13 @@ export interface TodaySummary {
   todayProfitPaise: number;
   billCount: number;
   itemsSoldCount: number;
+  paymentBreakdown: {
+    cash: number;
+    upi: number;
+    udhaarPending: number;
+  };
+  totalPendingKhata: number;
+  pendingKhataCount: number;
   lowestStockItems: Item[];
 }
 

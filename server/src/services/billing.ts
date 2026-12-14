@@ -3,7 +3,13 @@ import { getLocalDateString, paiseToRupees } from '../db.js';
 import { AppError, InsufficientStockError } from '../errors.js';
 import { BillModel } from '../models/Bill.js';
 import { ItemModel } from '../models/Item.js';
-import type { BillDTO, StockShortageDetail, TodaySummaryDTO } from '../types.js';
+import type {
+  BillDTO,
+  PaymentMode,
+  PaymentStatus,
+  StockShortageDetail,
+  TodaySummaryDTO,
+} from '../types.js';
 import { getLowestStockItems } from './inventory.js';
 
 type LeanBillDoc = {
@@ -15,6 +21,10 @@ type LeanBillDoc = {
   gstAmountPaise?: number;
   totalPaise: number;
   profitPaise?: number;
+  paymentMode?: PaymentMode;
+  paymentStatus?: PaymentStatus;
+  settledAt?: Date | string | null;
+  settledVia?: 'cash' | 'upi' | null;
   businessDate: string;
   createdAt: Date | string;
   items: Array<{
@@ -49,6 +59,15 @@ function mapBillDoc(doc: LeanBillDoc): BillDTO {
     totalPaise: doc.totalPaise,
     profit: paiseToRupees(profitPaise),
     profitPaise,
+    paymentMode: doc.paymentMode ?? 'cash',
+    paymentStatus: doc.paymentStatus ?? 'paid',
+    settledAt:
+      doc.settledAt instanceof Date
+        ? doc.settledAt.toISOString()
+        : doc.settledAt
+          ? String(doc.settledAt)
+          : null,
+    settledVia: doc.settledVia ?? null,
     businessDate: doc.businessDate,
     createdAt: doc.createdAt instanceof Date ? doc.createdAt.toISOString() : String(doc.createdAt),
     items: doc.items.map((line) => ({
@@ -65,10 +84,18 @@ function mapBillDoc(doc: LeanBillDoc): BillDTO {
   };
 }
 
-export async function listBills(businessDate?: string): Promise<BillDTO[]> {
-  const query = businessDate
-    ? BillModel.find({ businessDate }).sort({ createdAt: -1 })
-    : BillModel.find({}).sort({ createdAt: -1 }).limit(50);
+export async function listBills(
+  businessDate?: string,
+  status?: PaymentStatus,
+): Promise<BillDTO[]> {
+  const filter: Record<string, string> = {};
+  if (businessDate) filter.businessDate = businessDate;
+  if (status) filter.paymentStatus = status;
+
+  const query = BillModel.find(filter).sort({ createdAt: -1 });
+  if (!businessDate && status !== 'pending') {
+    query.limit(50);
+  }
 
   const docs = await query.lean();
   return docs.map(mapBillDoc);
@@ -96,6 +123,7 @@ export async function createBill(
   input: {
     customerName?: string | null;
     gstRate?: number;
+    paymentMode?: PaymentMode;
     items: Array<{ itemId: string; quantity: number }>;
   },
   now: Date = new Date(),
@@ -215,6 +243,9 @@ export async function createBill(
         0,
       );
 
+      const paymentMode: PaymentMode = input.paymentMode ?? 'cash';
+      const paymentStatus: PaymentStatus = paymentMode === 'udhaar' ? 'pending' : 'paid';
+
       const billPayload = {
         billNumber,
         customerName: cleanCustomer,
@@ -223,6 +254,10 @@ export async function createBill(
         gstAmountPaise,
         totalPaise,
         profitPaise,
+        paymentMode,
+        paymentStatus,
+        settledAt: null,
+        settledVia: null,
         businessDate,
         items: resolvedLines.map((line) => ({
           itemId: line.item._id,
@@ -276,15 +311,43 @@ export async function createBill(
   return mapBillDoc(createdBill);
 }
 
+export async function settleBill(
+  id: string,
+  settledVia: 'cash' | 'upi' = 'cash',
+  now: Date = new Date(),
+): Promise<BillDTO> {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError(400, 'INVALID_ID', 'Bill ID must be a valid MongoDB ObjectId.');
+  }
+
+  const bill = await BillModel.findById(id);
+  if (!bill) {
+    throw new AppError(404, 'BILL_NOT_FOUND', `Bill #${id} not found.`);
+  }
+
+  if (bill.paymentStatus === 'paid') {
+    throw new AppError(409, 'ALREADY_PAID', 'This bill is already marked as paid.');
+  }
+
+  bill.paymentStatus = 'paid';
+  bill.settledAt = now;
+  bill.settledVia = settledVia;
+  const saved = await bill.save();
+  return mapBillDoc(saved.toObject() as LeanBillDoc);
+}
+
 export async function getTodaySummary(now: Date = new Date()): Promise<TodaySummaryDTO> {
   const businessDate = getLocalDateString(now);
 
-  const [aggResult, lowestStockItems] = await Promise.all([
+  const [aggResult, khataAgg, lowestStockItems] = await Promise.all([
     BillModel.aggregate<{
       totalSalesPaise: number;
       todayProfitPaise: number;
       billCount: number;
       itemsSoldCount: number;
+      cashPaise: number;
+      upiPaise: number;
+      udhaarPendingPaise: number;
     }>([
       { $match: { businessDate } },
       {
@@ -292,6 +355,9 @@ export async function getTodaySummary(now: Date = new Date()): Promise<TodaySumm
           totalPaise: 1,
           profitPaise: { $ifNull: ['$profitPaise', 0] },
           unitsInBill: { $sum: '$items.quantity' },
+          mode: { $ifNull: ['$paymentMode', 'cash'] },
+          status: { $ifNull: ['$paymentStatus', 'paid'] },
+          settledVia: { $ifNull: ['$settledVia', null] },
         },
       },
       {
@@ -301,6 +367,64 @@ export async function getTodaySummary(now: Date = new Date()): Promise<TodaySumm
           todayProfitPaise: { $sum: '$profitPaise' },
           billCount: { $sum: 1 },
           itemsSoldCount: { $sum: '$unitsInBill' },
+          cashPaise: {
+            $sum: {
+              $cond: [
+                {
+                  $or: [
+                    { $and: [{ $eq: ['$mode', 'cash'] }, { $eq: ['$status', 'paid'] }] },
+                    {
+                      $and: [
+                        { $eq: ['$mode', 'udhaar'] },
+                        { $eq: ['$status', 'paid'] },
+                        { $eq: ['$settledVia', 'cash'] },
+                      ],
+                    },
+                  ],
+                },
+                '$totalPaise',
+                0,
+              ],
+            },
+          },
+          upiPaise: {
+            $sum: {
+              $cond: [
+                {
+                  $or: [
+                    { $and: [{ $eq: ['$mode', 'upi'] }, { $eq: ['$status', 'paid'] }] },
+                    {
+                      $and: [
+                        { $eq: ['$mode', 'udhaar'] },
+                        { $eq: ['$status', 'paid'] },
+                        { $eq: ['$settledVia', 'upi'] },
+                      ],
+                    },
+                  ],
+                },
+                '$totalPaise',
+                0,
+              ],
+            },
+          },
+          udhaarPendingPaise: {
+            $sum: {
+              $cond: [{ $eq: ['$status', 'pending'] }, '$totalPaise', 0],
+            },
+          },
+        },
+      },
+    ]),
+    BillModel.aggregate<{
+      totalPendingKhataPaise: number;
+      pendingKhataCount: number;
+    }>([
+      { $match: { paymentStatus: 'pending' } },
+      {
+        $group: {
+          _id: null,
+          totalPendingKhataPaise: { $sum: '$totalPaise' },
+          pendingKhataCount: { $sum: 1 },
         },
       },
     ]),
@@ -312,6 +436,13 @@ export async function getTodaySummary(now: Date = new Date()): Promise<TodaySumm
     todayProfitPaise: 0,
     billCount: 0,
     itemsSoldCount: 0,
+    cashPaise: 0,
+    upiPaise: 0,
+    udhaarPendingPaise: 0,
+  };
+  const khata = khataAgg[0] ?? {
+    totalPendingKhataPaise: 0,
+    pendingKhataCount: 0,
   };
 
   return {
@@ -322,6 +453,13 @@ export async function getTodaySummary(now: Date = new Date()): Promise<TodaySumm
     todayProfitPaise: metrics.todayProfitPaise,
     billCount: metrics.billCount,
     itemsSoldCount: metrics.itemsSoldCount,
+    paymentBreakdown: {
+      cash: paiseToRupees(metrics.cashPaise),
+      upi: paiseToRupees(metrics.upiPaise),
+      udhaarPending: paiseToRupees(metrics.udhaarPendingPaise),
+    },
+    totalPendingKhata: paiseToRupees(khata.totalPendingKhataPaise),
+    pendingKhataCount: khata.pendingKhataCount,
     lowestStockItems,
   };
 }

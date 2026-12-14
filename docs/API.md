@@ -43,21 +43,25 @@ Updates `name`, `costPrice`, `price`, and/or `stock` for a MongoDB ObjectId. Ret
 ## Bills
 
 ### `GET /api/bills`
-Lists recent bills (`limit 50`, newest first). Supports optional `?date=YYYY-MM-DD` to fetch all bills for a specific `businessDate`.
+Lists recent bills (limit 50, newest first). Supports optional `?date=YYYY-MM-DD` and `?status=pending|paid` (e.g. `?status=pending` returns all unpaid Udhaar bills).
 
 ### `POST /api/bills`
-Creates a bill and deducts stock inside a MongoDB ACID transaction (`session.withTransaction`). Supports optional `gstRate` (`0`–`28`, default `0`) and calculates `subtotal`, `gstAmount`, `cgst`, `sgst`, and `total` in integer paise.
+Creates a bill and deducts stock inside a MongoDB ACID transaction (`session.withTransaction`). Supports optional `gstRate` (`0`–`28`, default `0`) and `paymentMode` (`"cash" | "upi" | "udhaar"`, default `"cash"` — customerName required when `"udhaar"`).
 
 **Request Body:**
 ```json
 {
   "customerName": "Ramesh",
   "gstRate": 18,
+  "paymentMode": "cash",
   "items": [
     { "itemId": "660000000000000000000001", "quantity": 2 }
   ]
 }
 ```
+
+### `PATCH /api/bills/:id/settle`
+Marks a pending Udhaar bill as paid (`{ "settledVia": "cash" | "upi" }`). Returns `200 OK`, `404 BILL_NOT_FOUND`, or `409 ALREADY_PAID`.
 
 **Response `409 Conflict` (Insufficient Stock — zero changes committed):**
 ```json
