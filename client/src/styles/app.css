@@ -873,6 +873,189 @@ select {
   border-radius: var(--radius-md);
 }
 
+/* Insights & Analytics */
+.insights-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.kpi-grid-4 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+@media (min-width: 560px) {
+  .kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .kpi-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.forecast-headline {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.forecast-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.forecast-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.forecast-card-main {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.forecast-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.forecast-reason {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--color-ink-secondary);
+}
+
+.tips-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+}
+
+.tips-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-ink-secondary);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tips-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.86rem;
+  color: var(--color-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sales-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sales-bar-row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.sales-bar-date {
+  font-size: 0.78rem;
+  color: var(--color-ink-muted);
+}
+
+.sales-bar-track {
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  overflow: hidden;
+}
+
+.sales-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  transition: width var(--duration-base) var(--ease-smooth);
+}
+
+.sales-bar-value {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-icon {
+  animation: spin 0.9s linear infinite;
+}
+
+/* Printable Receipt */
+.print-receipt {
+  display: none;
+}
+
+@media print {
+  .topbar,
+  main > div > header,
+  .cockpit-grid,
+  .panel {
+    display: none !important;
+  }
+
+  .print-receipt {
+    display: block;
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    max-width: 320px;
+    margin: 0 auto;
+  }
+
+  .print-receipt h2 {
+    margin: 0 0 4px;
+    font-family: var(--font-display);
+  }
+
+  .print-receipt-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 6px 0;
+    font-size: 0.9rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

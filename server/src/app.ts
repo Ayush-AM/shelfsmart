@@ -7,6 +7,8 @@ import { getDatabaseHealth } from './db.js';
 import { AppError } from './errors.js';
 import { createItem, listItems, updateItem } from './services/inventory.js';
 import { createBill, getTodaySummary, listBills } from './services/billing.js';
+import { getShopAnalytics } from './services/analytics.js';
+import { generateStockForecast } from './services/forecast.js';
 
 const createItemSchema = z.object({
   name: z.string().trim().min(1, 'Item name is required').max(120, 'Item name is too long'),
@@ -166,6 +168,25 @@ export function createApp({ now = () => new Date(), serveStatic = false }: Creat
     try {
       const summary = await getTodaySummary(now());
       res.json(summary);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Analytics & smart stock forecast
+  app.get('/api/analytics', async (_req, res, next) => {
+    try {
+      const analytics = await getShopAnalytics(now());
+      res.json(analytics);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/forecast', async (_req, res, next) => {
+    try {
+      const forecast = await generateStockForecast(now());
+      res.json(forecast);
     } catch (err) {
       next(err);
     }

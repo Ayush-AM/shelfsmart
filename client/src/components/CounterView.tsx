@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Minus,
   Plus,
+  Printer,
   ReceiptText,
   Search,
   Trash2,
@@ -30,6 +31,14 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shortages, setShortages] = useState<StockShortageDetail[]>([]);
   const [lastSavedBill, setLastSavedBill] = useState<Bill | null>(null);
+  const [printingBill, setPrintingBill] = useState<Bill | null>(null);
+
+  const handlePrintBill = (bill: Bill) => {
+    setPrintingBill(bill);
+    requestAnimationFrame(() => {
+      window.print();
+    });
+  };
 
   const itemById = useMemo(() => {
     const map = new Map<string, Item>();
@@ -390,7 +399,18 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
                     <strong className="mono">{bill.billNumber}</strong>
                     {bill.customerName ? ` · ${bill.customerName}` : ' · Walk-in'}
                   </div>
-                  <strong className="mono">{formatRupees(bill.total)}</strong>
+                  <div className="inventory-actions">
+                    <strong className="mono">{formatRupees(bill.total)}</strong>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => handlePrintBill(bill)}
+                      title="Print receipt"
+                    >
+                      <Printer size={14} />
+                      Print
+                    </button>
+                  </div>
                 </div>
                 <div className="bill-history-items">
                   {bill.items.map((line, idx) => (
@@ -407,6 +427,30 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
           </div>
         )}
       </section>
+
+      {printingBill && (
+        <aside className="print-receipt" aria-label="Printable receipt">
+          <h2>ShelfSmart</h2>
+          <p className="mono">
+            {printingBill.billNumber} · {printingBill.businessDate}
+          </p>
+          <p>Customer: {printingBill.customerName || 'Walk-in'}</p>
+          <hr />
+          {printingBill.items.map((line, idx) => (
+            <div key={idx} className="print-receipt-row">
+              <span>
+                {line.itemName} × {line.quantity}
+              </span>
+              <span className="mono">{formatRupees(line.lineTotal)}</span>
+            </div>
+          ))}
+          <hr />
+          <div className="print-receipt-row">
+            <strong>Total</strong>
+            <strong className="mono">{formatRupees(printingBill.total)}</strong>
+          </div>
+        </aside>
+      )}
     </div>
   );
 }

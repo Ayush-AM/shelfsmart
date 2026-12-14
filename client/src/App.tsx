@@ -5,14 +5,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { BarChart3, Boxes, ReceiptIndianRupee, Store } from 'lucide-react';
+import { BarChart3, Boxes, ReceiptIndianRupee, Store, TrendingUp } from 'lucide-react';
 import { api, formatRupees } from './api';
 import { CounterView } from './components/CounterView';
+import { InsightsView } from './components/InsightsView';
 import { InventoryView } from './components/InventoryView';
 import { TodayLedgerView } from './components/TodayLedgerView';
-import type { Bill, Item, TodaySummary } from './types';
+import type { AnalyticsSummary, Bill, Item, StockForecast, TodaySummary } from './types';
 
-type ActiveTab = 'counter' | 'stock' | 'today';
+type ActiveTab = 'counter' | 'stock' | 'today' | 'insights';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('counter');
@@ -20,23 +21,40 @@ export function App() {
   const [bills, setBills] = useState<Bill[]>([]);
   const [todayBills, setTodayBills] = useState<Bill[]>([]);
   const [summary, setSummary] = useState<TodaySummary | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
+  const [forecast, setForecast] = useState<StockForecast | null>(null);
+  const [forecastLoading, setForecastLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
 
+  const refreshForecast = useCallback(async () => {
+    setForecastLoading(true);
+    try {
+      const nextForecast = await api.getForecast();
+      setForecast(nextForecast);
+    } catch {
+      // keep previous forecast if transient error
+    } finally {
+      setForecastLoading(false);
+    }
+  }, []);
+
   const refreshAll = useCallback(async () => {
     try {
       setLoadError(null);
-      const [fetchedItems, fetchedSummary, fetchedBills] = await Promise.all([
+      const [fetchedItems, fetchedSummary, fetchedBills, fetchedAnalytics] = await Promise.all([
         api.listItems(),
         api.getTodaySummary(),
         api.listBills(),
+        api.getAnalytics(),
       ]);
       const fetchedTodayBills = await api.listBills(fetchedSummary.date);
       setItems(fetchedItems);
       setSummary(fetchedSummary);
       setBills(fetchedBills);
       setTodayBills(fetchedTodayBills);
+      setAnalytics(fetchedAnalytics);
     } catch {
       setLoadError(
         'Unable to load shop data. Please check your connection and try again.',
@@ -49,6 +67,12 @@ export function App() {
   useEffect(() => {
     void refreshAll();
   }, [refreshAll]);
+
+  useEffect(() => {
+    if (activeTab === 'insights' && !forecast && !forecastLoading) {
+      void refreshForecast();
+    }
+  }, [activeTab, forecast, forecastLoading, refreshForecast]);
 
   useEffect(() => {
     if (loading || !mainRef.current) return;
@@ -114,6 +138,15 @@ export function App() {
             <BarChart3 size={15} />
             Today
           </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeTab === 'insights' ? 'is-active' : ''}`}
+            onClick={() => setActiveTab('insights')}
+            aria-current={activeTab === 'insights' ? 'page' : undefined}
+          >
+            <TrendingUp size={15} />
+            Insights
+          </button>
         </nav>
 
         <div className="topbar-meta">
@@ -137,10 +170,19 @@ export function App() {
           <CounterView items={items} recentBills={bills} onBillSaved={refreshAll} />
         ) : activeTab === 'stock' ? (
           <InventoryView items={items} onInventoryChanged={refreshAll} />
-        ) : (
+        ) : activeTab === 'today' ? (
           <TodayLedgerView
             summary={summary}
             todayBills={todayBills}
+            onRestocked={refreshAll}
+          />
+        ) : (
+          <InsightsView
+            items={items}
+            analytics={analytics}
+            forecast={forecast}
+            forecastLoading={forecastLoading}
+            onRefreshForecast={refreshForecast}
             onRestocked={refreshAll}
           />
         )}

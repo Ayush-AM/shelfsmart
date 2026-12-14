@@ -229,4 +229,60 @@ describe('ShelfSmart Cloud API (MongoDB ReplicaSet ACID Transactions)', () => {
       'Item C',
     ]);
   });
+
+  it('computes 7-day shop analytics and deterministic stock forecast', async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+
+    try {
+      const salt = (
+        await request(app).post('/api/items').send({ name: 'Tata Salt', price: 28, stock: 10 })
+      ).body.item;
+      const tea = (
+        await request(app).post('/api/items').send({ name: 'Red Label Tea', price: 140, stock: 2 })
+      ).body.item;
+      const soap = (
+        await request(app).post('/api/items').send({ name: 'Dettol Soap', price: 40, stock: 0 })
+      ).body.item;
+
+      // Record a bill today
+      await request(app)
+        .post('/api/bills')
+        .send({
+          items: [
+            { itemId: salt.id, quantity: 3 }, // 84, stock -> 7
+            { itemId: tea.id, quantity: 1 }, // 140, stock -> 1
+          ],
+        });
+
+      const analyticsRes = await request(app).get('/api/analytics');
+      expect(analyticsRes.status).toBe(200);
+      expect(analyticsRes.body.totalItemsCount).toBe(3);
+      expect(analyticsRes.body.outOfStockCount).toBe(1);
+      expect(analyticsRes.body.lowStockCount).toBe(1); // tea has 1 left
+      expect(analyticsRes.body.totalUnitsInStock).toBe(8); // 7 + 1 + 0
+      // Inventory value: 7*28 + 1*140 + 0*40 = 196 + 140 = 336
+      expect(analyticsRes.body.totalInventoryValue).toBe(336);
+      expect(analyticsRes.body.periodSales).toBe(224);
+      expect(analyticsRes.body.periodBillCount).toBe(1);
+      expect(analyticsRes.body.averageBillValue).toBe(224);
+      expect(analyticsRes.body.dailySales).toHaveLength(7);
+      expect(analyticsRes.body.topSellingItems[0]).toMatchObject({
+        itemId: salt.id,
+        unitsSold: 3,
+      });
+
+      const forecastRes = await request(app).get('/api/forecast');
+      expect(forecastRes.status).toBe(200);
+      expect(forecastRes.body.headline).toBeTruthy();
+      expect(forecastRes.body.priorityRestocks.length).toBeGreaterThanOrEqual(2);
+      expect(forecastRes.body.priorityRestocks[0].itemId).toBe(soap.id);
+      expect(forecastRes.body.priorityRestocks[0].urgency).toBe('critical');
+      expect(forecastRes.body.shopTips.length).toBeGreaterThan(0);
+    } finally {
+      if (prevKey !== undefined) {
+        process.env.GEMINI_API_KEY = prevKey;
+      }
+    }
+  });
 });

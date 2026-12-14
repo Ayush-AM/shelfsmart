@@ -1,4 +1,12 @@
-import type { Bill, HealthStatus, Item, StockShortageDetail, TodaySummary } from './types';
+import type {
+  AnalyticsSummary,
+  Bill,
+  HealthStatus,
+  Item,
+  StockForecast,
+  StockShortageDetail,
+  TodaySummary,
+} from './types';
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 
@@ -93,5 +101,13 @@ export const api = {
 
   async getTodaySummary(): Promise<TodaySummary> {
     return requestJson<TodaySummary>('/api/summary/today');
+  },
+
+  async getAnalytics(): Promise<AnalyticsSummary> {
+    return requestJson<AnalyticsSummary>('/api/analytics');
+  },
+
+  async getForecast(): Promise<StockForecast> {
+    return requestJson<StockForecast>('/api/forecast');
   },
 };

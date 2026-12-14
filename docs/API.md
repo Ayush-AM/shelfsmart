@@ -84,3 +84,13 @@ Creates a bill and deducts stock inside a MongoDB ACID transaction (`session.wit
 
 ### `GET /api/summary/today`
 Aggregates `totalSales`, `billCount`, and `itemsSoldCount` for today's local `businessDate`, plus `lowestStockItems` (up to 5 items sorted by `{ stock: 1, nameLower: 1 }`).
+
+---
+
+## Analytics & Smart Stock Forecast
+
+### `GET /api/analytics`
+Returns shelf inventory valuation (`totalInventoryValue`, `totalUnitsInStock`, `outOfStockCount`, `lowStockCount`), 7-day sales totals (`periodSales`, `periodBillCount`, `averageBillValue`, `dailySales`), and `topSellingItems`.
+
+### `GET /api/forecast`
+Generates a structured stock forecast (`headline`, `priorityRestocks`, `shopTips`) using Gemini when `GEMINI_API_KEY` is configured on the server, falling back deterministically to sales-velocity & stock-threshold analysis if offline or unconfigured.
