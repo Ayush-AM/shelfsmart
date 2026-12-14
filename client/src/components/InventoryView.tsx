@@ -11,6 +11,7 @@ interface InventoryViewProps {
 export function InventoryView({ items, onInventoryChanged }: InventoryViewProps) {
   const [search, setSearch] = useState('');
   const [name, setName] = useState('');
+  const [costPrice, setCostPrice] = useState('');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('');
   const [savingNew, setSavingNew] = useState(false);
@@ -18,6 +19,7 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  const [editCostPrice, setEditCostPrice] = useState('');
   const [editPrice, setEditPrice] = useState('');
   const [editStock, setEditStock] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
@@ -33,6 +35,7 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
     e.preventDefault();
     setFormError(null);
 
+    const parsedCostPrice = costPrice.trim() === '' ? 0 : Number(costPrice);
     const parsedPrice = Number(price);
     const parsedStock = Number(stock);
 
@@ -40,8 +43,12 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
       setFormError('Item name is required.');
       return;
     }
+    if (!Number.isFinite(parsedCostPrice) || parsedCostPrice < 0) {
+      setFormError('Enter a valid non-negative buy price.');
+      return;
+    }
     if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
-      setFormError('Enter a valid non-negative price.');
+      setFormError('Enter a valid non-negative sell price.');
       return;
     }
     if (!Number.isInteger(parsedStock) || parsedStock < 0) {
@@ -53,10 +60,12 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
     try {
       await api.createItem({
         name: name.trim(),
+        costPrice: parsedCostPrice,
         price: parsedPrice,
         stock: parsedStock,
       });
       setName('');
+      setCostPrice('');
       setPrice('');
       setStock('');
       await onInventoryChanged();
@@ -71,6 +80,7 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
     setEditError(null);
     setEditingId(item.id);
     setEditName(item.name);
+    setEditCostPrice(String(item.costPrice));
     setEditPrice(String(item.price));
     setEditStock(String(item.stock));
   };
@@ -82,6 +92,7 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
 
   const saveEdit = async (id: string) => {
     setEditError(null);
+    const parsedCostPrice = editCostPrice.trim() === '' ? 0 : Number(editCostPrice);
     const parsedPrice = Number(editPrice);
     const parsedStock = Number(editStock);
 
@@ -89,8 +100,12 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
       setEditError('Item name cannot be empty.');
       return;
     }
+    if (!Number.isFinite(parsedCostPrice) || parsedCostPrice < 0) {
+      setEditError('Buy price must be 0 or higher.');
+      return;
+    }
     if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
-      setEditError('Price must be 0 or higher.');
+      setEditError('Sell price must be 0 or higher.');
       return;
     }
     if (!Number.isInteger(parsedStock) || parsedStock < 0) {
@@ -102,6 +117,7 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
     try {
       await api.updateItem(id, {
         name: editName.trim(),
+        costPrice: parsedCostPrice,
         price: parsedPrice,
         stock: parsedStock,
       });
@@ -135,7 +151,8 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
       <header className="section-head">
         <h2 className="section-title">Stock &amp; Item Catalog</h2>
         <p className="section-subtitle">
-          Add new items, update counter prices, or restock shelf quantities.
+          Set wholesale buy price and counter sell price to track retailer profit margins
+          alongside shelf stock.
         </p>
       </header>
 
@@ -168,8 +185,24 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
           </div>
 
           <div>
+            <label className="field-label" htmlFor="new-item-cost">
+              Buy Price (₹)
+            </label>
+            <input
+              id="new-item-cost"
+              type="number"
+              step="0.01"
+              min="0"
+              className="field-input mono"
+              placeholder="0.00"
+              value={costPrice}
+              onChange={(e) => setCostPrice(e.target.value)}
+            />
+          </div>
+
+          <div>
             <label className="field-label" htmlFor="new-item-price">
-              Price (₹)
+              Sell Price (₹)
             </label>
             <input
               id="new-item-price"
@@ -263,8 +296,22 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
                         />
                       </div>
                       <div>
+                        <label className="field-label" htmlFor={`edit-cost-${item.id}`}>
+                          Buy (₹)
+                        </label>
+                        <input
+                          id={`edit-cost-${item.id}`}
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          className="field-input mono"
+                          value={editCostPrice}
+                          onChange={(e) => setEditCostPrice(e.target.value)}
+                        />
+                      </div>
+                      <div>
                         <label className="field-label" htmlFor={`edit-price-${item.id}`}>
-                          Price (₹)
+                          Sell (₹)
                         </label>
                         <input
                           id={`edit-price-${item.id}`}
@@ -314,9 +361,23 @@ export function InventoryView({ items, onInventoryChanged }: InventoryViewProps)
                     <>
                       <div style={{ minWidth: 0 }}>
                         <div className="catalog-name">{item.name}</div>
+                        <div className="mono inventory-submeta">
+                          Buy {formatRupees(item.costPrice)} · Sell {formatRupees(item.price)}
+                        </div>
                       </div>
-                      <div className="mono" style={{ fontWeight: 600 }}>
-                        {formatRupees(item.price)}
+                      <div>
+                        <span
+                          className={`badge ${
+                            item.margin < 0
+                              ? 'badge-out'
+                              : item.margin === 0
+                                ? 'badge-low'
+                                : 'badge-ok'
+                          }`}
+                        >
+                          {item.margin >= 0 ? '+' : ''}
+                          {formatRupees(item.margin)} ({item.marginPercent}%)
+                        </span>
                       </div>
                       <div>
                         <span className={stockBadgeClass(item.stock)}>

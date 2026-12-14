@@ -327,4 +327,45 @@ describe('ShelfSmart Cloud API (MongoDB ReplicaSet ACID Transactions)', () => {
       total: 100,
     });
   });
+
+  it('tracks item cost price, margin, and net retailer profit excluding GST', async () => {
+    const coffee = (
+      await request(app)
+        .post('/api/items')
+        .send({ name: 'Filter Coffee', costPrice: 80, price: 100, stock: 10 })
+    ).body.item;
+
+    expect(coffee).toMatchObject({
+      costPrice: 80,
+      price: 100,
+      margin: 20,
+      marginPercent: 20,
+    });
+
+    // Sell 2 units with 18% GST: subtotal 200, GST 36, total 236, net profit = (100 - 80)*2 = 40
+    const billRes = await request(app)
+      .post('/api/bills')
+      .send({
+        gstRate: 18,
+        items: [{ itemId: coffee.id, quantity: 2 }],
+      });
+
+    expect(billRes.status).toBe(201);
+    expect(billRes.body.bill).toMatchObject({
+      subtotal: 200,
+      gstAmount: 36,
+      total: 236,
+      profit: 40,
+    });
+
+    const summary = (await request(app).get('/api/summary/today')).body;
+    expect(summary.totalSales).toBe(236);
+    expect(summary.todayProfit).toBe(40);
+
+    const analytics = (await request(app).get('/api/analytics')).body;
+    expect(analytics.periodSales).toBe(236);
+    expect(analytics.periodProfit).toBe(40);
+    expect(analytics.averageMarginPercent).toBe(20);
+    expect(analytics.topSellingItems[0].profit).toBe(40);
+  });
 });

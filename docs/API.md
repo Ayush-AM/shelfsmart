@@ -33,10 +33,10 @@ Reports API status and live MongoDB connection state (never exposes connection c
 Lists all items ordered alphabetically (`nameLower ASC`). Supports optional `?q=` substring filter.
 
 ### `POST /api/items`
-Creates an item (`{ name, price, stock }`). Returns `201 Created`, `400 VALIDATION_ERROR`, or `409 DUPLICATE_ITEM`.
+Creates an item (`{ name, costPrice?, price, stock }`). `costPrice` is the wholesale buy price (default `0`), used to compute retailer margin (`price - costPrice`). Returns `201 Created`, `400 VALIDATION_ERROR`, or `409 DUPLICATE_ITEM`.
 
 ### `PATCH /api/items/:id`
-Updates `name`, `price`, and/or `stock` for a MongoDB ObjectId. Returns `200 OK`, `400 INVALID_ID` / `VALIDATION_ERROR`, `404 ITEM_NOT_FOUND`, or `409 DUPLICATE_ITEM`.
+Updates `name`, `costPrice`, `price`, and/or `stock` for a MongoDB ObjectId. Returns `200 OK`, `400 INVALID_ID` / `VALIDATION_ERROR`, `404 ITEM_NOT_FOUND`, or `409 DUPLICATE_ITEM`.
 
 ---
 

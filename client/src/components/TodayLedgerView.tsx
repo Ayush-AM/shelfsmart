@@ -41,11 +41,17 @@ export function TodayLedgerView({
         </p>
       </header>
 
-      <div className="kpi-grid">
+      <div className="kpi-grid-4">
         <div className="kpi-card js-stagger-card">
           <div className="kpi-label">Today&apos;s Sales</div>
           <div className="kpi-value">{formatRupees(summary?.totalSales ?? 0)}</div>
           <div className="kpi-sub">Recorded on {summary?.date ?? '—'}</div>
+        </div>
+
+        <div className="kpi-card js-stagger-card">
+          <div className="kpi-label">Today&apos;s Profit</div>
+          <div className="kpi-value">{formatRupees(summary?.todayProfit ?? 0)}</div>
+          <div className="kpi-sub">Net margin (excl. GST)</div>
         </div>
 
         <div className="kpi-card js-stagger-card">

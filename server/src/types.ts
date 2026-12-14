@@ -1,8 +1,12 @@
 export interface ItemDTO {
   id: string;
   name: string;
+  costPrice: number;
+  costPricePaise: number;
   price: number;
   pricePaise: number;
+  margin: number;
+  marginPercent: number;
   stock: number;
   createdAt: string;
   updatedAt: string;
@@ -11,6 +15,8 @@ export interface ItemDTO {
 export interface BillLineItemDTO {
   itemId: string;
   itemName: string;
+  unitCost: number;
+  unitCostPaise: number;
   unitPrice: number;
   unitPricePaise: number;
   quantity: number;
@@ -31,6 +37,8 @@ export interface BillDTO {
   sgst: number;
   total: number;
   totalPaise: number;
+  profit: number;
+  profitPaise: number;
   businessDate: string;
   createdAt: string;
   items: BillLineItemDTO[];
@@ -40,6 +48,8 @@ export interface TodaySummaryDTO {
   date: string;
   totalSales: number;
   totalSalesPaise: number;
+  todayProfit: number;
+  todayProfitPaise: number;
   billCount: number;
   itemsSoldCount: number;
   lowestStockItems: ItemDTO[];
@@ -55,6 +65,7 @@ export interface StockShortageDetail {
 export interface DailySalesPoint {
   date: string;
   totalSales: number;
+  profit: number;
   billCount: number;
   unitsSold: number;
 }
@@ -64,6 +75,7 @@ export interface TopSellingItem {
   itemName: string;
   unitsSold: number;
   revenue: number;
+  profit: number;
   currentStock: number;
 }
 
@@ -75,6 +87,8 @@ export interface AnalyticsDTO {
   outOfStockCount: number;
   lowStockCount: number;
   periodSales: number;
+  periodProfit: number;
+  averageMarginPercent: number;
   periodBillCount: number;
   averageBillValue: number;
   dailySales: DailySalesPoint[];

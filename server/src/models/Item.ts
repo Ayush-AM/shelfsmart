@@ -14,6 +14,11 @@ const itemSchema = new Schema(
       unique: true,
       index: true,
     },
+    costPricePaise: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     pricePaise: {
       type: Number,
       required: true,

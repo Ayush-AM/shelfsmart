@@ -11,7 +11,8 @@ ShelfSmart Cloud separates the **React SPA** (`client/`) from the **Express + Mo
 | --- | --- | --- |
 | `name` | `String` | Required, trimmed, max 120 chars |
 | `nameLower` | `String` | `unique: true`, indexed — guarantees case-insensitive uniqueness |
-| `pricePaise` | `Number` | Integer minor units (`>= 0`) |
+| `costPricePaise` | `Number` | Wholesale buy price in integer minor units (`>= 0`, default `0`) |
+| `pricePaise` | `Number` | Counter sell price in integer minor units (`>= 0`) |
 | `stock` | `Number` | Integer (`>= 0`), indexed with `{ stock: 1, nameLower: 1 }` |
 | `createdAt`, `updatedAt` | `Date` | Managed by Mongoose `timestamps: true` |
 
@@ -24,6 +25,7 @@ ShelfSmart Cloud separates the **React SPA** (`client/`) from the **Express + Mo
 | `gstRate` | `Number` | Optional GST percentage (`0`–`28`, default `0`) |
 | `gstAmountPaise` | `Number` | Computed GST in integer minor units (`>= 0`) |
 | `totalPaise` | `Number` | Grand total (`subtotalPaise + gstAmountPaise`) |
+| `profitPaise` | `Number` | Retailer net margin (`sum((sell - cost) * qty)`, strictly excluding GST) |
 | `businessDate` | `String` | `YYYY-MM-DD` local shop date, indexed |
 | `items` | `Array` | Embedded snapshots (`itemId`, `itemName`, `unitPricePaise`, `quantity`, `lineTotalPaise`) |
 

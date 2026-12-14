@@ -20,16 +20,28 @@ function isDuplicateKeyError(err: unknown): boolean {
 export function mapItemDoc(doc: {
   _id: mongoose.Types.ObjectId;
   name: string;
+  costPricePaise?: number;
   pricePaise: number;
   stock: number;
   createdAt: Date | string;
   updatedAt: Date | string;
 }): ItemDTO {
+  const costPricePaise = doc.costPricePaise ?? 0;
+  const marginPaise = doc.pricePaise - costPricePaise;
+  const marginPercent =
+    doc.pricePaise > 0
+      ? Number(((marginPaise / doc.pricePaise) * 100).toFixed(1))
+      : 0;
+
   return {
     id: doc._id.toString(),
     name: doc.name,
+    costPrice: paiseToRupees(costPricePaise),
+    costPricePaise,
     price: paiseToRupees(doc.pricePaise),
     pricePaise: doc.pricePaise,
+    margin: paiseToRupees(marginPaise),
+    marginPercent,
     stock: doc.stock,
     createdAt: doc.createdAt instanceof Date ? doc.createdAt.toISOString() : String(doc.createdAt),
     updatedAt: doc.updatedAt instanceof Date ? doc.updatedAt.toISOString() : String(doc.updatedAt),
@@ -60,16 +72,19 @@ export async function getItemById(id: string): Promise<ItemDTO | null> {
 
 export async function createItem(input: {
   name: string;
+  costPrice?: number;
   price: number;
   stock: number;
 }): Promise<ItemDTO> {
   const cleanName = input.name.trim();
+  const costPricePaise = rupeesToPaise(input.costPrice ?? 0);
   const pricePaise = rupeesToPaise(input.price);
 
   try {
     const created = await ItemModel.create({
       name: cleanName,
       nameLower: cleanName.toLowerCase(),
+      costPricePaise,
       pricePaise,
       stock: input.stock,
     });
@@ -88,7 +103,7 @@ export async function createItem(input: {
 
 export async function updateItem(
   id: string,
-  input: { name?: string; price?: number; stock?: number },
+  input: { name?: string; costPrice?: number; price?: number; stock?: number },
 ): Promise<ItemDTO> {
   if (!mongoose.isValidObjectId(id)) {
     throw new AppError(400, 'INVALID_ID', 'Item ID must be a valid MongoDB ObjectId.');
@@ -102,6 +117,9 @@ export async function updateItem(
   if (input.name !== undefined) {
     existing.name = input.name.trim();
     existing.nameLower = existing.name.toLowerCase();
+  }
+  if (input.costPrice !== undefined) {
+    existing.costPricePaise = rupeesToPaise(input.costPrice);
   }
   if (input.price !== undefined) {
     existing.pricePaise = rupeesToPaise(input.price);

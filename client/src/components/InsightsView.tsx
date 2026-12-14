@@ -54,14 +54,26 @@ export function InsightsView({
 
   const handleExportCsv = () => {
     const today = new Date().toISOString().slice(0, 10);
-    const headers = ['Item Name', 'Price (INR)', 'Stock Qty', 'Stock Value (INR)', 'Status'];
+    const headers = [
+      'Item Name',
+      'Buy Price (INR)',
+      'Sell Price (INR)',
+      'Margin (INR)',
+      'Margin (%)',
+      'Stock Qty',
+      'Stock Value (INR)',
+      'Status',
+    ];
     const rows = items.map((item) => {
       const status =
         item.stock === 0 ? 'Out of stock' : item.stock <= 5 ? 'Low stock' : 'In stock';
       const stockValue = ((item.pricePaise * item.stock) / 100).toFixed(2);
       return [
         escapeCsvCell(item.name),
+        escapeCsvCell(item.costPrice.toFixed(2)),
         escapeCsvCell(item.price.toFixed(2)),
+        escapeCsvCell(item.margin.toFixed(2)),
+        escapeCsvCell(item.marginPercent.toFixed(1)),
         escapeCsvCell(item.stock),
         escapeCsvCell(stockValue),
         escapeCsvCell(status),
@@ -146,7 +158,10 @@ export function InsightsView({
         <div className="kpi-card js-stagger-card">
           <div className="kpi-label">7-Day Sales</div>
           <div className="kpi-value">{formatRupees(analytics?.periodSales ?? 0)}</div>
-          <div className="kpi-sub">{analytics?.periodBillCount ?? 0} completed bills</div>
+          <div className="kpi-sub">
+            Net profit {formatRupees(analytics?.periodProfit ?? 0)} (
+            {analytics?.averageMarginPercent ?? 0}% margin)
+          </div>
         </div>
 
         <div className="kpi-card js-stagger-card">
@@ -319,7 +334,8 @@ export function InsightsView({
                         {item.itemName}
                       </div>
                       <div className="mono" style={{ fontSize: '0.78rem', color: 'var(--color-ink-secondary)' }}>
-                        {item.unitsSold} sold · {formatRupees(item.revenue)}
+                        {item.unitsSold} sold · {formatRupees(item.revenue)} · Profit{' '}
+                        {formatRupees(item.profit)}
                       </div>
                     </div>
                     <span

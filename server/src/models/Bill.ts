@@ -12,6 +12,11 @@ const billLineItemSchema = new Schema(
       required: true,
       trim: true,
     },
+    unitCostPaise: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     unitPricePaise: {
       type: Number,
       required: true,
@@ -64,6 +69,10 @@ const billSchema = new Schema(
       type: Number,
       required: true,
       min: 0,
+    },
+    profitPaise: {
+      type: Number,
+      default: 0,
     },
     businessDate: {
       type: String,

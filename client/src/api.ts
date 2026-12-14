@@ -70,7 +70,12 @@ export const api = {
     return data.items;
   },
 
-  async createItem(input: { name: string; price: number; stock: number }): Promise<Item> {
+  async createItem(input: {
+    name: string;
+    costPrice?: number;
+    price: number;
+    stock: number;
+  }): Promise<Item> {
     const data = await requestJson<{ item: Item }>('/api/items', {
       method: 'POST',
       body: JSON.stringify(input),
@@ -80,7 +85,7 @@ export const api = {
 
   async updateItem(
     id: string,
-    input: { name?: string; price?: number; stock?: number },
+    input: { name?: string; costPrice?: number; price?: number; stock?: number },
   ): Promise<Item> {
     const data = await requestJson<{ item: Item }>(`/api/items/${id}`, {
       method: 'PATCH',

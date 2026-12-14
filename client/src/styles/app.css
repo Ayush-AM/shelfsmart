@@ -789,9 +789,9 @@ select {
   align-items: end;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 760px) {
   .add-item-form {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 0.9fr)) auto;
   }
 }
 
@@ -815,9 +815,15 @@ select {
   transition: border-color var(--duration-fast) var(--ease-smooth);
 }
 
-@media (min-width: 680px) {
+.inventory-submeta {
+  font-size: 0.78rem;
+  color: var(--color-ink-secondary);
+  margin-top: 2px;
+}
+
+@media (min-width: 760px) {
   .inventory-row {
-    grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.8fr) minmax(0, 0.9fr) auto;
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 0.9fr) auto;
   }
 }
 
@@ -839,10 +845,10 @@ select {
   width: 100%;
 }
 
-@media (min-width: 680px) {
+@media (min-width: 760px) {
   .edit-inline-grid {
     grid-column: 1 / -1;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 0.85fr)) auto;
     align-items: end;
   }
 }

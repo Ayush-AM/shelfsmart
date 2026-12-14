@@ -14,11 +14,13 @@ type LeanBillDoc = {
   gstRate?: number;
   gstAmountPaise?: number;
   totalPaise: number;
+  profitPaise?: number;
   businessDate: string;
   createdAt: Date | string;
   items: Array<{
     itemId: mongoose.Types.ObjectId;
     itemName: string;
+    unitCostPaise?: number;
     unitPricePaise: number;
     quantity: number;
     lineTotalPaise: number;
@@ -30,6 +32,7 @@ function mapBillDoc(doc: LeanBillDoc): BillDTO {
   const subtotalPaise = doc.subtotalPaise ?? doc.totalPaise - gstAmountPaise;
   const cgstPaise = Math.floor(gstAmountPaise / 2);
   const sgstPaise = gstAmountPaise - cgstPaise;
+  const profitPaise = doc.profitPaise ?? 0;
 
   return {
     id: doc._id.toString(),
@@ -44,11 +47,15 @@ function mapBillDoc(doc: LeanBillDoc): BillDTO {
     sgst: paiseToRupees(sgstPaise),
     total: paiseToRupees(doc.totalPaise),
     totalPaise: doc.totalPaise,
+    profit: paiseToRupees(profitPaise),
+    profitPaise,
     businessDate: doc.businessDate,
     createdAt: doc.createdAt instanceof Date ? doc.createdAt.toISOString() : String(doc.createdAt),
     items: doc.items.map((line) => ({
       itemId: line.itemId.toString(),
       itemName: line.itemName,
+      unitCost: paiseToRupees(line.unitCostPaise ?? 0),
+      unitCostPaise: line.unitCostPaise ?? 0,
       unitPrice: paiseToRupees(line.unitPricePaise),
       unitPricePaise: line.unitPricePaise,
       quantity: line.quantity,
@@ -192,6 +199,11 @@ export async function createBill(
       const gstRate = input.gstRate ?? 0;
       const gstAmountPaise = gstRate > 0 ? Math.round((subtotalPaise * gstRate) / 100) : 0;
       const totalPaise = subtotalPaise + gstAmountPaise;
+      // Retailer margin = (sell - cost) * qty, strictly excluding GST
+      const profitPaise = resolvedLines.reduce(
+        (sum, l) => sum + (l.item.pricePaise - (l.item.costPricePaise ?? 0)) * l.quantity,
+        0,
+      );
 
       const [billDoc] = await BillModel.create(
         [
@@ -202,10 +214,12 @@ export async function createBill(
             gstRate,
             gstAmountPaise,
             totalPaise,
+            profitPaise,
             businessDate,
             items: resolvedLines.map((line) => ({
               itemId: line.item._id,
               itemName: line.item.name,
+              unitCostPaise: line.item.costPricePaise ?? 0,
               unitPricePaise: line.item.pricePaise,
               quantity: line.quantity,
               lineTotalPaise: line.lineTotalPaise,
@@ -234,6 +248,7 @@ export async function getTodaySummary(now: Date = new Date()): Promise<TodaySumm
   const [aggResult, lowestStockItems] = await Promise.all([
     BillModel.aggregate<{
       totalSalesPaise: number;
+      todayProfitPaise: number;
       billCount: number;
       itemsSoldCount: number;
     }>([
@@ -241,6 +256,7 @@ export async function getTodaySummary(now: Date = new Date()): Promise<TodaySumm
       {
         $project: {
           totalPaise: 1,
+          profitPaise: { $ifNull: ['$profitPaise', 0] },
           unitsInBill: { $sum: '$items.quantity' },
         },
       },
@@ -248,6 +264,7 @@ export async function getTodaySummary(now: Date = new Date()): Promise<TodaySumm
         $group: {
           _id: null,
           totalSalesPaise: { $sum: '$totalPaise' },
+          todayProfitPaise: { $sum: '$profitPaise' },
           billCount: { $sum: 1 },
           itemsSoldCount: { $sum: '$unitsInBill' },
         },
@@ -258,6 +275,7 @@ export async function getTodaySummary(now: Date = new Date()): Promise<TodaySumm
 
   const metrics = aggResult[0] ?? {
     totalSalesPaise: 0,
+    todayProfitPaise: 0,
     billCount: 0,
     itemsSoldCount: 0,
   };
@@ -266,6 +284,8 @@ export async function getTodaySummary(now: Date = new Date()): Promise<TodaySumm
     date: businessDate,
     totalSales: paiseToRupees(metrics.totalSalesPaise),
     totalSalesPaise: metrics.totalSalesPaise,
+    todayProfit: paiseToRupees(metrics.todayProfitPaise),
+    todayProfitPaise: metrics.todayProfitPaise,
     billCount: metrics.billCount,
     itemsSoldCount: metrics.itemsSoldCount,
     lowestStockItems,

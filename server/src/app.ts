@@ -12,6 +12,13 @@ import { generateStockForecast } from './services/forecast.js';
 
 const createItemSchema = z.object({
   name: z.string().trim().min(1, 'Item name is required').max(120, 'Item name is too long'),
+  costPrice: z
+    .number({ invalid_type_error: 'Buy price must be a number' })
+    .finite()
+    .min(0, 'Buy price cannot be negative')
+    .max(10_000_000, 'Buy price exceeds allowed maximum')
+    .optional()
+    .default(0),
   price: z
     .number({ invalid_type_error: 'Price must be a number' })
     .finite()
@@ -27,6 +34,7 @@ const createItemSchema = z.object({
 const updateItemSchema = z
   .object({
     name: z.string().trim().min(1, 'Item name cannot be empty').max(120).optional(),
+    costPrice: z.number().finite().min(0, 'Buy price cannot be negative').max(10_000_000).optional(),
     price: z.number().finite().min(0, 'Price cannot be negative').max(10_000_000).optional(),
     stock: z
       .number()
@@ -36,8 +44,12 @@ const updateItemSchema = z
       .optional(),
   })
   .refine(
-    (data) => data.name !== undefined || data.price !== undefined || data.stock !== undefined,
-    { message: 'At least one field (name, price, or stock) must be provided' },
+    (data) =>
+      data.name !== undefined ||
+      data.costPrice !== undefined ||
+      data.price !== undefined ||
+      data.stock !== undefined,
+    { message: 'At least one field (name, costPrice, price, or stock) must be provided' },
   );
 
 const createBillSchema = z.object({

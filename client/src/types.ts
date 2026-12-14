@@ -1,8 +1,12 @@
 export interface Item {
   id: string;
   name: string;
+  costPrice: number;
+  costPricePaise: number;
   price: number;
   pricePaise: number;
+  margin: number;
+  marginPercent: number;
   stock: number;
   createdAt: string;
   updatedAt: string;
@@ -31,6 +35,8 @@ export interface Bill {
   sgst: number;
   total: number;
   totalPaise: number;
+  profit: number;
+  profitPaise: number;
   businessDate: string;
   createdAt: string;
   items: BillLineItem[];
@@ -40,6 +46,8 @@ export interface TodaySummary {
   date: string;
   totalSales: number;
   totalSalesPaise: number;
+  todayProfit: number;
+  todayProfitPaise: number;
   billCount: number;
   itemsSoldCount: number;
   lowestStockItems: Item[];
@@ -66,6 +74,7 @@ export interface HealthStatus {
 export interface DailySalesPoint {
   date: string;
   totalSales: number;
+  profit: number;
   billCount: number;
   unitsSold: number;
 }
@@ -75,6 +84,7 @@ export interface TopSellingItem {
   itemName: string;
   unitsSold: number;
   revenue: number;
+  profit: number;
   currentStock: number;
 }
 
@@ -86,6 +96,8 @@ export interface AnalyticsSummary {
   outOfStockCount: number;
   lowStockCount: number;
   periodSales: number;
+  periodProfit: number;
+  averageMarginPercent: number;
   periodBillCount: number;
   averageBillValue: number;
   dailySales: DailySalesPoint[];
