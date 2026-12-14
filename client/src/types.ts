@@ -1,0 +1,57 @@
+export interface Item {
+  id: string;
+  name: string;
+  price: number;
+  pricePaise: number;
+  stock: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BillLineItem {
+  itemId: string;
+  itemName: string;
+  unitPrice: number;
+  unitPricePaise: number;
+  quantity: number;
+  lineTotal: number;
+  lineTotalPaise: number;
+}
+
+export interface Bill {
+  id: string;
+  billNumber: string;
+  customerName: string | null;
+  total: number;
+  totalPaise: number;
+  businessDate: string;
+  createdAt: string;
+  items: BillLineItem[];
+}
+
+export interface TodaySummary {
+  date: string;
+  totalSales: number;
+  totalSalesPaise: number;
+  billCount: number;
+  itemsSoldCount: number;
+  lowestStockItems: Item[];
+}
+
+export interface StockShortageDetail {
+  itemId: string;
+  itemName: string;
+  requested: number;
+  available: number;
+}
+
+export interface HealthStatus {
+  status: 'ok' | 'degraded';
+  timestamp: string;
+  database: {
+    connected: boolean;
+    readyState: number;
+    host: string | null;
+    dbName: string | null;
+  };
+}

@@ -1,0 +1,412 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Minus,
+  Plus,
+  ReceiptText,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import { ApiError, api, formatRupees } from '../api';
+import type { Bill, Item, StockShortageDetail } from '../types';
+
+interface CounterViewProps {
+  items: Item[];
+  recentBills: Bill[];
+  onBillSaved: () => Promise<void>;
+}
+
+interface DraftLine {
+  itemId: string;
+  quantity: number;
+}
+
+export function CounterView({ items, recentBills, onBillSaved }: CounterViewProps) {
+  const [search, setSearch] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [draftLines, setDraftLines] = useState<DraftLine[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [shortages, setShortages] = useState<StockShortageDetail[]>([]);
+  const [lastSavedBill, setLastSavedBill] = useState<Bill | null>(null);
+
+  const itemById = useMemo(() => {
+    const map = new Map<string, Item>();
+    for (const item of items) map.set(item.id, item);
+    return map;
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((item) => item.name.toLowerCase().includes(q));
+  }, [items, search]);
+
+  const draftQtyMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const line of draftLines) map.set(line.itemId, line.quantity);
+    return map;
+  }, [draftLines]);
+
+  const addItemToBill = (itemId: string) => {
+    setErrorMessage(null);
+    setShortages([]);
+    setLastSavedBill(null);
+    setDraftLines((prev) => {
+      const existing = prev.find((l) => l.itemId === itemId);
+      if (existing) {
+        return prev.map((l) =>
+          l.itemId === itemId ? { ...l, quantity: l.quantity + 1 } : l,
+        );
+      }
+      return [...prev, { itemId, quantity: 1 }];
+    });
+  };
+
+  const setLineQuantity = (itemId: string, nextQty: number) => {
+    setErrorMessage(null);
+    setShortages([]);
+    if (nextQty <= 0) {
+      setDraftLines((prev) => prev.filter((l) => l.itemId !== itemId));
+      return;
+    }
+    setDraftLines((prev) =>
+      prev.map((l) => (l.itemId === itemId ? { ...l, quantity: nextQty } : l)),
+    );
+  };
+
+  const clearBill = () => {
+    setDraftLines([]);
+    setCustomerName('');
+    setErrorMessage(null);
+    setShortages([]);
+  };
+
+  const billTotalPaise = useMemo(() => {
+    return draftLines.reduce((sum, line) => {
+      const item = itemById.get(line.itemId);
+      const qty = line.quantity <= 0 ? 1 : line.quantity;
+      return sum + (item ? item.pricePaise * qty : 0);
+    }, 0);
+  }, [draftLines, itemById]);
+
+  const handleSaveBill = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (draftLines.length === 0) return;
+
+    setSubmitting(true);
+    setErrorMessage(null);
+    setShortages([]);
+    setLastSavedBill(null);
+
+    try {
+      const normalizedItems = draftLines.map((line) => ({
+        itemId: line.itemId,
+        quantity: line.quantity <= 0 ? 1 : line.quantity,
+      }));
+      const saved = await api.createBill({
+        customerName: customerName.trim() || undefined,
+        items: normalizedItems,
+      });
+      setLastSavedBill(saved);
+      setDraftLines([]);
+      setCustomerName('');
+      await onBillSaved();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMessage(err.message);
+        setShortages(err.shortages ?? []);
+      } else {
+        setErrorMessage('Could not save bill. Please check the API connection.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const stockBadgeClass = (stock: number) => {
+    if (stock === 0) return 'badge badge-out';
+    if (stock <= 5) return 'badge badge-low';
+    return 'badge badge-ok';
+  };
+
+  return (
+    <div>
+      <header className="section-head">
+        <h2 className="section-title">Counter Billing</h2>
+        <p className="section-subtitle">
+          Select items from the shelf to prepare a bill. Every save runs inside a MongoDB ACID
+          transaction — if any item lacks stock, the entire bill aborts and nothing changes.
+        </p>
+      </header>
+
+      <div className="cockpit-grid">
+        {/* Left: Active Bill Slip */}
+        <section className="panel-glass js-stagger-card" aria-label="Active bill slip">
+          <div className="panel-header">
+            <h3 className="panel-title">Current Bill</h3>
+            {draftLines.length > 0 && (
+              <button type="button" className="btn btn-ghost" onClick={clearBill}>
+                Clear
+              </button>
+            )}
+          </div>
+
+          {lastSavedBill && (
+            <div className="alert alert-success" role="status">
+              <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} />
+              <div>
+                <strong>Bill {lastSavedBill.billNumber} saved.</strong> Total{' '}
+                <span className="mono">{formatRupees(lastSavedBill.total)}</span> committed to
+                MongoDB.
+              </div>
+            </div>
+          )}
+
+          {errorMessage && (
+            <div className="alert alert-danger" role="alert">
+              <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
+              <div>
+                <strong>{errorMessage}</strong>
+                {shortages.length > 0 && (
+                  <ul className="alert-list">
+                    {shortages.map((s) => (
+                      <li key={s.itemId}>
+                        {s.itemName}: requested <span className="mono">{s.requested}</span>, only{' '}
+                        <span className="mono">{s.available}</span> in stock
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={handleSaveBill}>
+            <div style={{ marginBottom: 12 }}>
+              <label className="field-label" htmlFor="customer-name">
+                Customer Name (optional)
+              </label>
+              <input
+                id="customer-name"
+                type="text"
+                className="field-input"
+                placeholder="Walk-in customer"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                maxLength={120}
+              />
+            </div>
+
+            {draftLines.length === 0 ? (
+              <div className="empty-state">
+                Tap items on the shelf to add them to this bill.
+              </div>
+            ) : (
+              <div className="bill-lines">
+                {draftLines.map((line) => {
+                  const item = itemById.get(line.itemId);
+                  if (!item) return null;
+                  const effectiveQty = line.quantity <= 0 ? 1 : line.quantity;
+                  const isShort = effectiveQty > item.stock;
+                  const lineTotal = (item.pricePaise * effectiveQty) / 100;
+
+                  return (
+                    <div
+                      key={line.itemId}
+                      className={`bill-line ${isShort ? 'is-short' : ''}`}
+                    >
+                      <div className="bill-line-top">
+                        <div>
+                          <div className="bill-line-name">{item.name}</div>
+                          <div className="mono" style={{ fontSize: '0.78rem' }}>
+                            {formatRupees(item.price)} each · {item.stock} available
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-danger-ghost"
+                          onClick={() => setLineQuantity(line.itemId, 0)}
+                          aria-label={`Remove ${item.name}`}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+
+                      <div className="bill-line-controls">
+                        <div className="qty-stepper">
+                          <button
+                            type="button"
+                            className="qty-btn"
+                            onClick={() => setLineQuantity(line.itemId, effectiveQty - 1)}
+                            aria-label={`Decrease quantity for ${item.name}`}
+                          >
+                            <Minus size={14} />
+                          </button>
+                          <input
+                            type="number"
+                            min={1}
+                            className="qty-input"
+                            value={line.quantity === 0 ? '' : line.quantity}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              if (raw === '') {
+                                setDraftLines((prev) =>
+                                  prev.map((l) =>
+                                    l.itemId === line.itemId ? { ...l, quantity: 0 } : l,
+                                  ),
+                                );
+                                return;
+                              }
+                              const parsed = parseInt(raw, 10);
+                              if (!Number.isNaN(parsed) && parsed > 0) {
+                                setLineQuantity(line.itemId, parsed);
+                              }
+                            }}
+                            onBlur={() => {
+                              if (line.quantity <= 0) {
+                                setLineQuantity(line.itemId, 1);
+                              }
+                            }}
+                            aria-label={`Quantity for ${item.name}`}
+                          />
+                          <button
+                            type="button"
+                            className="qty-btn"
+                            onClick={() => setLineQuantity(line.itemId, effectiveQty + 1)}
+                            aria-label={`Increase quantity for ${item.name}`}
+                          >
+                            <Plus size={14} />
+                          </button>
+                        </div>
+
+                        <strong className="mono">{formatRupees(lineTotal)}</strong>
+                      </div>
+
+                      {isShort && (
+                        <div className="shortage-note">
+                          <AlertTriangle size={13} />
+                          Exceeds stock ({item.stock} left) — saving will reject whole bill
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <hr className="bill-divider" />
+
+            <div className="bill-total-row">
+              <span className="bill-total-label">Total Payable</span>
+              <span className="bill-total-amount">{formatRupees(billTotalPaise / 100)}</span>
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-primary btn-full"
+              disabled={draftLines.length === 0 || submitting}
+            >
+              <ReceiptText size={17} />
+              {submitting ? 'Saving Bill...' : 'Save Bill'}
+            </button>
+          </form>
+        </section>
+
+        {/* Right: Shelf Catalog */}
+        <section className="panel js-stagger-card" aria-label="Item catalog">
+          <div className="panel-header">
+            <h3 className="panel-title">Shop Shelf</h3>
+            <span className="mono">{items.length} items</span>
+          </div>
+
+          <div className="input-wrap">
+            <Search size={16} className="input-icon" aria-hidden="true" />
+            <input
+              type="search"
+              className="field-input has-icon"
+              placeholder="Search items by name..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search shelf items"
+            />
+          </div>
+
+          {filteredItems.length === 0 ? (
+            <div className="empty-state" style={{ marginTop: 14 }}>
+              No matching items on the shelf.
+            </div>
+          ) : (
+            <div className="catalog-grid">
+              {filteredItems.map((item) => {
+                const inBillQty = draftQtyMap.get(item.id) ?? 0;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`catalog-card ${inBillQty > 0 ? 'is-in-bill' : ''}`}
+                    onClick={() => addItemToBill(item.id)}
+                  >
+                    <div className="catalog-card-top">
+                      <span className="catalog-name">{item.name}</span>
+                      <span className={stockBadgeClass(item.stock)}>
+                        {item.stock === 0 ? '0 left' : `${item.stock} left`}
+                      </span>
+                    </div>
+                    <div className="catalog-card-bottom">
+                      <span className="catalog-price">{formatRupees(item.price)}</span>
+                      <span className="mono">
+                        {inBillQty > 0 ? `×${inBillQty} in bill` : '+ Add'}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Recent Bills */}
+      <section
+        className="panel js-stagger-card"
+        style={{ marginTop: 22 }}
+        aria-label="Recent bills"
+      >
+        <div className="panel-header">
+          <h3 className="panel-title">Recent Bills</h3>
+          <span className="mono">{recentBills.length} shown</span>
+        </div>
+
+        {recentBills.length === 0 ? (
+          <div className="empty-state">No bills recorded yet.</div>
+        ) : (
+          <div className="bills-list">
+            {recentBills.slice(0, 5).map((bill) => (
+              <article key={bill.id} className="bill-history-card">
+                <div className="bill-history-head">
+                  <div>
+                    <strong className="mono">{bill.billNumber}</strong>
+                    {bill.customerName ? ` · ${bill.customerName}` : ' · Walk-in'}
+                  </div>
+                  <strong className="mono">{formatRupees(bill.total)}</strong>
+                </div>
+                <div className="bill-history-items">
+                  {bill.items.map((line, idx) => (
+                    <div key={`${bill.id}-${line.itemId}-${idx}`} className="bill-history-line">
+                      <span>
+                        {line.itemName} × {line.quantity}
+                      </span>
+                      <span className="mono">{formatRupees(line.lineTotal)}</span>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

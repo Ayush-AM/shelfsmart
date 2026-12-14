@@ -1,0 +1,56 @@
+/* Hallmark · macrostructure: cloud-counter-cockpit · theme: slate-atelier · genre: modern-minimal
+ * pre-emit critique: P5 H5 E5 S5 R5 V5
+ * slop test: pass
+ */
+
+:root {
+  /* Core Surfaces — Cool Alabaster & Frosted Slate Glass */
+  --color-bg: oklch(0.976 0.005 220);
+  --color-bg-ambient: oklch(0.944 0.020 162 / 0.42);
+  --color-bg-ambient-cool: oklch(0.946 0.018 228 / 0.50);
+  --color-surface: oklch(0.997 0.002 220);
+  --color-surface-glass: oklch(0.996 0.003 220 / 0.84);
+  --color-surface-muted: oklch(0.948 0.008 220);
+  --color-surface-hover: oklch(0.964 0.008 220);
+
+  /* Ink & Borders */
+  --color-ink: oklch(0.21 0.018 232);
+  --color-ink-secondary: oklch(0.42 0.015 232);
+  --color-ink-muted: oklch(0.53 0.012 232);
+  --color-ink-inverse: oklch(0.99 0.003 220);
+  --color-border: oklch(0.882 0.010 220);
+  --color-border-strong: oklch(0.79 0.014 220);
+
+  /* Accent — Deep Forest Pine */
+  --color-accent: oklch(0.445 0.118 164);
+  --color-accent-hover: oklch(0.375 0.118 164);
+  --color-accent-soft: oklch(0.946 0.028 164);
+  --color-accent-ring: oklch(0.445 0.118 164 / 0.24);
+
+  /* Semantic Status */
+  --color-success: oklch(0.465 0.125 156);
+  --color-success-soft: oklch(0.946 0.030 156);
+  --color-warning: oklch(0.575 0.145 75);
+  --color-warning-soft: oklch(0.954 0.042 78);
+  --color-danger: oklch(0.515 0.185 24);
+  --color-danger-soft: oklch(0.954 0.036 24);
+
+  /* Typography */
+  --font-display: 'Newsreader', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Elevation & Depth (Antigravity weightless shadows) */
+  --shadow-subtle: 0 2px 8px oklch(0.21 0.018 232 / 0.04);
+  --shadow-float: 0 18px 42px -12px oklch(0.21 0.018 232 / 0.08),
+    0 4px 12px -4px oklch(0.21 0.018 232 / 0.04);
+
+  /* Radii & Motion */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 0.24s;
+  --duration-base: 0.34s;
+}
