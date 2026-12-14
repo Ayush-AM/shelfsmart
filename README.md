@@ -1,6 +1,6 @@
 # ShelfSmart Cloud
 
-A full-stack retail shop billing & stock ledger built with **React + TypeScript** on the frontend and **Node.js + Express + Mongoose (MongoDB Atlas)** on the backend — featuring MongoDB ACID transactions, optional GST billing, 7-day shop analytics, and Gemini-powered stock restock predictions.
+A full-stack retail shop billing & stock ledger built with **React + TypeScript** on the frontend and **Node.js + Express + Mongoose (MongoDB Atlas / local MongoDB)** on the backend — featuring atomic stock billing, wholesale buy/sell profit margin tracking, optional GST billing, Cash/UPI/Udhaar Khata, 7-day shop analytics, and Gemini-powered stock restock predictions.
 
 ## Quick Start (4 Commands)
 
@@ -18,21 +18,22 @@ A full-stack retail shop billing & stock ledger built with **React + TypeScript*
    npm install
    npm run dev
    ```
-3. Run the automated MongoDB ReplicaSet ACID transaction tests (7 tests, zero external DB needed):
+3. Run the automated MongoDB ReplicaSet ACID transaction tests (9 tests, zero external DB needed):
    ```bash
    npm test
    ```
 
 ## Core Features
 
-- **Counter Billing & Optional GST (`/api/bills`)**: Runs inside `mongoose.startSession()` + `session.withTransaction(...)`.
+- **Counter Billing, Optional GST & Payment Modes (`/api/bills`)**: Runs inside `mongoose.startSession()` + `session.withTransaction(...)` on Replica Sets (MongoDB Atlas) with automatic compensating rollback fallback on standalone local `mongod`.
   - Aggregates duplicate `itemId` lines before validation and uses guarded stock updates (`{ _id, stock: { $gte: quantity } }`).
-  - **All-or-nothing stock rule:** If *any* item lacks stock, the MongoDB transaction aborts and **zero stock or bill documents change**, returning `409 INSUFFICIENT_STOCK`.
+  - **All-or-nothing stock rule:** If *any* item lacks stock, the entire bill aborts and **zero stock or bill documents change**, returning `409 INSUFFICIENT_STOCK`.
   - **Optional GST Slot:** Toggleable per bill (off by default) with `5%`, `12%`, `18%`, `28%`, or custom `%`, computing exact integer-paise `subtotal`, `CGST`, `SGST`, and `total`.
+  - **Payment Modes & Pending Khata:** Mark bills as **Cash**, **UPI**, or **Udhaar (Credit)** (requires customer name). Settle unpaid Khata bills with one-click **Mark Paid (Cash / UPI)**.
   - **Print Receipt:** One-click printable receipt formatting from Recent Bills.
-- **Stock Catalog (`/api/items`)**: Add, edit (name, price, stock), filter, and quick-restock items with case-insensitive uniqueness (`nameLower`) and integer minor units (`pricePaise`).
-- **Today's Summary (`/api/summary/today`)**: Live sales, bill count, units sold for today's local `businessDate`, and the **5 lowest-stock items**.
-- **Insights & Smart Stock Forecast (`/api/analytics`, `/api/forecast`)**: 7-day sales chart, shelf inventory valuation, top-selling items, CSV stock report export, and Gemini-backed restock predictions (with automatic deterministic velocity fallback).
+- **Stock Catalog & Retailer Margin (`/api/items`)**: Add and edit items with wholesale **Buy Price (`costPrice`)** and counter **Sell Price (`price`)** to track per-item margin (`₹` and `%`) alongside stock, with case-insensitive uniqueness (`nameLower`).
+- **Today's Summary (`/api/summary/today`)**: Live sales, **Today's Profit** (strictly excluding GST), **Cash vs. UPI vs. Pending Udhaar** breakdown, **Pending Khata** settlement queue, and the **5 lowest-stock items**.
+- **Insights & Smart Stock Forecast (`/api/analytics`, `/api/forecast`)**: 7-day sales & net profit metrics, shelf inventory valuation, top-selling items, CSV stock report export (including buy/sell/margin columns), and Gemini-backed restock predictions (with automatic deterministic velocity fallback).
 
 ## Project Structure
 
@@ -50,7 +51,7 @@ shelfsmart-cloud/
 │       │   ├── analytics.ts# 7-day sales & inventory valuation aggregations
 │       │   └── forecast.ts # Gemini stock predictions + deterministic fallback
 │       ├── app.ts          # Express routes, CORS allowlist & Zod validation
-│       ├── app.test.ts     # 7 Vitest + MongoMemoryReplSet integration tests
+│       ├── app.test.ts     # 9 Vitest + MongoMemoryReplSet integration tests
 │       └── seed.ts         # Deterministic starter counter inventory
 ├── client/                 # React 19 + Vite + TypeScript + GSAP
 │   ├── vercel.json         # SPA routing config for Vercel

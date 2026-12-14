@@ -8,9 +8,9 @@ An honest log of how AI coding tools were used to design, build, test, and verif
 
 | Tool | Role in this project |
 | --- | --- |
-| **Antigravity (Gemini)** | Cloud architecture planning, Mongoose schemas & ACID transaction implementation, `MongoMemoryReplSet` test suite, React frontend (`Slate Atelier` theme), Insights analytics & Gemini stock forecast integration, Optional GST billing, and deployment docs (`Render`, `Vercel`, `MongoDB Atlas`). |
+| **Antigravity (Gemini)** | Cloud architecture planning, Mongoose schemas & ACID transaction implementation, `MongoMemoryReplSet` test suite, React frontend (`Slate Atelier` theme), Insights analytics & Gemini stock forecast integration, Buy/Sell margin tracking, Optional GST, Cash/UPI/Udhaar Khata, and deployment docs (`Render`, `Vercel`, `MongoDB Atlas`). |
 | **Google GenAI SDK (`@google/genai`)** | Server-side AI stock restock predictions (`gemini-3.5-flash-lite` / `gemini-3.6-flash` with deterministic velocity fallback). |
-| **TypeScript (`tsc`) & Vitest** | Automated static type-checking (`tsc --noEmit`) and 7 MongoDB ReplicaSet integration tests. |
+| **TypeScript (`tsc`) & Vitest** | Automated static type-checking (`tsc --noEmit`) and 9 MongoDB ReplicaSet integration tests. |
 
 ---
 
@@ -24,8 +24,8 @@ An honest log of how AI coding tools were used to design, build, test, and verif
    > Remove all technical/database wording (`MongoDB Connected`, `ACID`, `Cloud`, `API`) from the live dashboard so it reads like a clean retail shop app.
 4. **Insights analytics, Gemini stock forecast & counter extras**
    > Add a dedicated Analytics/Insights page with AI stock prediction using a Gemini API key, stock reports, CSV export, and printable receipts.
-5. **Optional GST slot**
-   > Add an optional GST toggle on the counter bill (5% / 12% / 18% / 28% or custom %) so the operator can choose whether to apply GST with CGST/SGST breakdown.
+5. **Optional GST, Retailer Margin, & Udhaar Khata**
+   > Add an optional GST slot (5%/12%/18%/28% or custom %), track wholesale buy price vs. sell price for net profit excluding GST, and support Cash/UPI/Udhaar payment modes with Pending Khata settlement.
 
 ---
 
@@ -42,8 +42,8 @@ An honest log of how AI coding tools were used to design, build, test, and verif
 - **Fix:** Assigned deterministic `ObjectId`s (`660000000000000000000001`–`010`) in `server/src/seed.ts`, distinguished non-JSON proxy startup errors in `client/src/api.ts`, and added automatic shelf refresh + recovery in `CounterView.tsx` on `ITEM_NOT_FOUND`.
 
 ### Catch 3: MongoDB standalone servers cannot run multi-document ACID transactions
-- **What happened:** Standard in-memory `MongoMemoryServer` boots a standalone `mongod`, where `session.withTransaction(...)` fails with *"Transaction numbers are only allowed on a replica set member or mongos"*.
-- **Fix:** Configured `server/src/app.test.ts` (and the local dev fallback in `server/src/index.ts`) to boot `MongoMemoryReplSet` with `wiredTiger` so tests and local dev execute real MongoDB ACID rollbacks identical to MongoDB Atlas.
+- **What happened:** Standard standalone `mongod` instances (such as a local `mongodb://127.0.0.1:27017` install or default `MongoMemoryServer`) reject `session.withTransaction(...)` with error code `20` (*"Transaction numbers are only allowed on a replica set member or mongos"*).
+- **Fix:** Configured `server/src/app.test.ts` (and the zero-config dev fallback) to boot `MongoMemoryReplSet` with `wiredTiger` for true ACID transactions, AND added a compensating-rollback fallback in `server/src/services/billing.ts` when `code === 20` occurs on a standalone local MongoDB server so bills still succeed or roll back atomically without partial stock deduction.
 
 ### Catch 4: TypeScript strict errors on Mongoose `.lean()` & Vite `import.meta.env`
 - **What happened:** Untyped `mongoose.models.Item || mongoose.model(...)` erased schema types on `.lean()` queries, and `client/src/api.ts` failed `tsc` on `import.meta.env.VITE_API_URL`.
@@ -56,7 +56,7 @@ An honest log of how AI coding tools were used to design, build, test, and verif
 
 ## 4. What I Checked & Verified Myself
 
-- Verified all Mongoose schemas (`Item`, `Bill` with optional `subtotalPaise`, `gstRate`, `gstAmountPaise`), indexes (`nameLower`, `{ stock: 1, nameLower: 1 }`, `businessDate`), and `session.endSession()` cleanup.
-- Ran `npm run typecheck`, `npm test` (**7/7** passing MongoDB ReplicaSet tests including atomic rollback, duplicate-line bypass, analytics/forecast, and optional 18% GST CGST/SGST split), and `npm run build` cleanly.
-- Verified live in the browser (`http://localhost:5174`): Counter billing (`₹313.00` & `5%` GST `₹155.40` bills), atomic stock deduction, Print Receipt button, Insights KPIs & Smart Stock Forecast, CSV export, and zero technical jargon or console errors.
-- Verified `git status` confirms `server/.env` (containing `GEMINI_API_KEY`) is strictly gitignored and never committed.
+- Verified all Mongoose schemas (`Item` with `costPricePaise`, `Bill` with `subtotalPaise`, `gstRate`, `gstAmountPaise`, `profitPaise`, `paymentMode`, `paymentStatus`, `settledVia`), indexes (`nameLower`, `{ stock: 1, nameLower: 1 }`, `businessDate`), and `session.endSession()` cleanup.
+- Ran `npm run typecheck`, `npm test` (**9/9** passing MongoDB ReplicaSet tests including atomic rollback, duplicate-line bypass, analytics/forecast, optional 18% GST CGST/SGST split, retailer profit excl. GST, and Cash/UPI/Udhaar Khata settlement), and `npm run build` cleanly.
+- Verified live in the browser (`http://localhost:5174`) against `localhost:27017/shelfsmart`: Counter billing, Optional 5% GST (`₹29.40` bill, `₹5.00` net profit), Udhaar billing + one-click Mark Paid (UPI), Print Receipt, Stock Buy/Sell margin badges, Insights KPIs & Smart Stock Forecast, CSV export, and zero technical jargon or console errors.
+- Verified `git ls-files` and `git status` confirm `server/.env` (containing `GEMINI_API_KEY` & `MONGODB_URI`), `node_modules/`, `dist/`, and `*.tsbuildinfo` are strictly gitignored and never committed.
