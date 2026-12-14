@@ -2,7 +2,7 @@
 
 ## Overview
 
-ShelfSmart Cloud separates the **React SPA** (`client/`) from the **Express + Mongoose REST API** (`server/`) so each tier can be developed together locally and deployed independently to cloud platforms (**Vercel** + **Render** + **MongoDB Atlas**).
+ShelfSmart Cloud separates the **React SPA** (`client/`) from the **Express + Mongoose REST API** (`server/`) so each tier runs seamlessly in local development (`:5174` / `:4001`) and deploys independently to cloud platforms (**Vercel** + **Render** + **MongoDB Atlas**).
 
 ## MongoDB Collections & Indexes
 
@@ -20,7 +20,10 @@ ShelfSmart Cloud separates the **React SPA** (`client/`) from the **Express + Mo
 | --- | --- | --- |
 | `billNumber` | `String` | `unique: true` (`SS-YYYYMMDD-0001`) |
 | `customerName` | `String \| null` | Optional trimmed string |
-| `totalPaise` | `Number` | Integer minor units (`>= 0`) |
+| `subtotalPaise` | `Number` | Pre-tax integer minor units (`>= 0`) |
+| `gstRate` | `Number` | Optional GST percentage (`0`–`28`, default `0`) |
+| `gstAmountPaise` | `Number` | Computed GST in integer minor units (`>= 0`) |
+| `totalPaise` | `Number` | Grand total (`subtotalPaise + gstAmountPaise`) |
 | `businessDate` | `String` | `YYYY-MM-DD` local shop date, indexed |
 | `items` | `Array` | Embedded snapshots (`itemId`, `itemName`, `unitPricePaise`, `quantity`, `lineTotalPaise`) |
 
@@ -37,12 +40,18 @@ flowchart TD
     G --> H["Transaction ABORTED (0 changes)"]
     H --> I["404 or 409 with shortages list"]
     F -- "No" --> J["findOneAndUpdate stock >= qty ($inc -qty)"]
-    J --> K["Insert Bill document in session"]
+    J --> K["Compute subtotal + optional GST -> Insert Bill"]
     K --> L["Transaction COMMITTED"]
     L --> M["201 Created with hydrated BillDTO"]
 ```
 
+## Analytics, AI Stock Forecast & Storage Mode
+
+- **Storage Mode:** Every item, stock edit, bill, and GST record is persisted in MongoDB (`items` and `bills` collections). In local dev without `MONGODB_URI`, `server/src/index.ts` boots an in-memory `MongoMemoryReplSet` automatically; setting `MONGODB_URI` in `server/.env` switches immediately to persistent **MongoDB Atlas**.
+- **Analytics (`server/src/services/analytics.ts`):** Runs MongoDB aggregation pipelines for 7-day daily sales, average bill value, top-selling items, and shelf valuation.
+- **Smart Stock Forecast (`server/src/services/forecast.ts`):** Sends real catalog + 7-day sales velocity to Gemini (`@google/genai`), validates strict JSON against Zod and authoritative `itemId`s, and falls back deterministically if the model is unavailable.
+
 ## Frontend Architecture (`client/`)
 
-- **Macrostructure:** `cloud-counter-cockpit` — sticky cockpit bar with live `/api/health` MongoDB status pill, date display, and single-line tabs (`Counter`, `Stock`, `Today`).
-- **Theme (`client/src/styles/tokens.css`):** `slate-atelier` OKLCH palette (`Newsreader` + `Inter` + `JetBrains Mono`), glassmorphic bill slip, and GSAP staggered card entrances guarded by `prefers-reduced-motion: reduce`.
+- **Macrostructure:** `cloud-counter-cockpit` — sticky bar with shop title, local date, single-line tabs (`Counter`, `Stock`, `Today`, `Insights`), and live Today's sales pill.
+- **Theme (`client/src/styles/tokens.css`):** `slate-atelier` OKLCH palette (`Newsreader` + `Inter` + `JetBrains Mono`), glassmorphic surfaces, `@media print` receipt layout, and GSAP staggered card entrances guarded by `prefers-reduced-motion: reduce`.

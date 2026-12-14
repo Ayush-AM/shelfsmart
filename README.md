@@ -1,58 +1,63 @@
 # ShelfSmart Cloud
 
-A full-stack retail shop billing & stock ledger built with **React + TypeScript** on the frontend and **Node.js + Express + Mongoose (MongoDB Atlas)** on the backend — using real MongoDB multi-document ACID transactions for stock safety.
+A full-stack retail shop billing & stock ledger built with **React + TypeScript** on the frontend and **Node.js + Express + Mongoose (MongoDB Atlas)** on the backend — featuring MongoDB ACID transactions, optional GST billing, 7-day shop analytics, and Gemini-powered stock restock predictions.
 
 ## Quick Start (4 Commands)
 
-**Prerequisites:** Node.js `>= 20`, `npm`, and a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster URI (or local MongoDB replica set).
+**Prerequisites:** Node.js `>= 20`, `npm`, and (for persistent cloud storage) a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster URI.
 
-1. Copy the environment file and paste your `MONGODB_URI`:
+1. Copy the environment file (`server/.env` is gitignored):
    ```bash
    cp server/.env.example server/.env
    ```
-   *(On Windows PowerShell: `Copy-Item server\.env.example server\.env`)*
-2. Install dependencies, then start the API (`:4000`) and React app (`:5174`):
+   *(On Windows PowerShell: `Copy-Item server\.env.example server\.env`)*  
+   Paste your `MONGODB_URI` for persistent MongoDB Atlas storage, and optionally `GEMINI_API_KEY` for AI stock forecasts.  
+   > **Note:** In local dev, if `MONGODB_URI` is left blank, the server automatically starts a temporary local in-memory MongoDB ReplicaSet so you can test right away (data resets on server restart until `MONGODB_URI` is set).
+2. Install dependencies, then start the API (`:4001`) and React app (`:5174`):
    ```bash
    npm install
    npm run dev
    ```
-3. Run the automated MongoDB ReplicaSet ACID transaction tests (zero external DB needed — uses an in-memory MongoDB replica set):
+3. Run the automated MongoDB ReplicaSet ACID transaction tests (7 tests, zero external DB needed):
    ```bash
    npm test
    ```
 
 ## Core Features
 
-- **Items Management (`/api/items`)**: Add, edit (name, price, stock), filter, and quick-restock items stored in MongoDB with case-insensitive uniqueness (`nameLower`) and integer minor units (`pricePaise`).
-- **ACID Billing (`/api/bills`)**: Runs inside `mongoose.startSession()` + `session.withTransaction(...)`.
-  - Aggregates duplicate `itemId` lines before validation.
-  - Uses guarded updates (`{ _id, stock: { $gte: quantity } }`) and snapshots `itemName` + `unitPricePaise` onto the bill document.
+- **Counter Billing & Optional GST (`/api/bills`)**: Runs inside `mongoose.startSession()` + `session.withTransaction(...)`.
+  - Aggregates duplicate `itemId` lines before validation and uses guarded stock updates (`{ _id, stock: { $gte: quantity } }`).
   - **All-or-nothing stock rule:** If *any* item lacks stock, the MongoDB transaction aborts and **zero stock or bill documents change**, returning `409 INSUFFICIENT_STOCK`.
-- **Today's Summary (`/api/summary/today`)**: MongoDB aggregation pipeline computing today's total sales, bill count, and units sold by local `businessDate`, plus the **5 lowest-stock items** sorted ascending.
-- **Live Cloud Health (`/api/health`)**: Surfaces live MongoDB connection status directly in the React header.
+  - **Optional GST Slot:** Toggleable per bill (off by default) with `5%`, `12%`, `18%`, `28%`, or custom `%`, computing exact integer-paise `subtotal`, `CGST`, `SGST`, and `total`.
+  - **Print Receipt:** One-click printable receipt formatting from Recent Bills.
+- **Stock Catalog (`/api/items`)**: Add, edit (name, price, stock), filter, and quick-restock items with case-insensitive uniqueness (`nameLower`) and integer minor units (`pricePaise`).
+- **Today's Summary (`/api/summary/today`)**: Live sales, bill count, units sold for today's local `businessDate`, and the **5 lowest-stock items**.
+- **Insights & Smart Stock Forecast (`/api/analytics`, `/api/forecast`)**: 7-day sales chart, shelf inventory valuation, top-selling items, CSV stock report export, and Gemini-backed restock predictions (with automatic deterministic velocity fallback).
 
 ## Project Structure
 
 ```text
 shelfsmart-cloud/
 ├── server/                 # Node.js + Express + TypeScript + Mongoose
-│   ├── .env.example        # MONGODB_URI, PORT, CORS_ORIGIN template
+│   ├── .env.example        # MONGODB_URI, PORT, CORS_ORIGIN, GEMINI_API_KEY template
 │   └── src/
 │       ├── db.ts           # MongoDB connection & health status helpers
 │       ├── errors.ts       # Typed AppError & InsufficientStockError
 │       ├── models/         # Item & Bill Mongoose schemas + indexes
 │       ├── services/
 │       │   ├── inventory.ts
-│       │   └── billing.ts  # MongoDB ACID session.withTransaction + summary
+│       │   ├── billing.ts  # MongoDB ACID session.withTransaction + GST + summary
+│       │   ├── analytics.ts# 7-day sales & inventory valuation aggregations
+│       │   └── forecast.ts # Gemini stock predictions + deterministic fallback
 │       ├── app.ts          # Express routes, CORS allowlist & Zod validation
-│       ├── app.test.ts     # 5 Vitest + MongoMemoryReplSet integration tests
-│       └── seed.ts         # Starter counter inventory
+│       ├── app.test.ts     # 7 Vitest + MongoMemoryReplSet integration tests
+│       └── seed.ts         # Deterministic starter counter inventory
 ├── client/                 # React 19 + Vite + TypeScript + GSAP
 │   ├── vercel.json         # SPA routing config for Vercel
 │   └── src/
-│       ├── styles/         # Slate Atelier OKLCH tokens & responsive CSS
+│       ├── styles/         # Slate Atelier OKLCH tokens, responsive CSS & print styles
 │       ├── api.ts          # Typed API client supporting VITE_API_URL
-│       └── components/     # CounterView, InventoryView, TodayLedgerView
+│       └── components/     # CounterView, InventoryView, TodayLedgerView, InsightsView
 ├── render.yaml             # Render Web Service blueprint for backend
 └── docs/
     ├── ARCHITECTURE.md     # Mongoose models, ACID transaction flow & UI design
