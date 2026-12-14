@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ApiError, api, formatRupees } from '../api';
+import { ReceiptModal } from './ReceiptModal';
 import type { Bill, Item, PaymentMode, StockShortageDetail } from '../types';
 
 interface CounterViewProps {
@@ -31,16 +32,13 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shortages, setShortages] = useState<StockShortageDetail[]>([]);
   const [lastSavedBill, setLastSavedBill] = useState<Bill | null>(null);
-  const [printingBill, setPrintingBill] = useState<Bill | null>(null);
+  const [previewBill, setPreviewBill] = useState<Bill | null>(null);
   const [applyGst, setApplyGst] = useState(false);
   const [gstRate, setGstRate] = useState(18);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('cash');
 
   const handlePrintBill = (bill: Bill) => {
-    setPrintingBill(bill);
-    requestAnimationFrame(() => {
-      window.print();
-    });
+    setPreviewBill(bill);
   };
 
   const itemById = useMemo(() => {
@@ -573,52 +571,8 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
         )}
       </section>
 
-      {printingBill && (
-        <aside className="print-receipt" aria-label="Printable receipt">
-          <h2>ShelfSmart</h2>
-          <p className="mono">
-            {printingBill.billNumber} · {printingBill.businessDate}
-          </p>
-          <p>Customer: {printingBill.customerName || 'Walk-in'}</p>
-          <p>
-            Payment:{' '}
-            {printingBill.paymentMode === 'udhaar'
-              ? printingBill.paymentStatus === 'pending'
-                ? 'Udhaar (Pending)'
-                : `Udhaar (Paid via ${(printingBill.settledVia ?? 'cash').toUpperCase()})`
-              : printingBill.paymentMode.toUpperCase()}
-          </p>
-          <hr />
-          {printingBill.items.map((line, idx) => (
-            <div key={idx} className="print-receipt-row">
-              <span>
-                {line.itemName} × {line.quantity}
-              </span>
-              <span className="mono">{formatRupees(line.lineTotal)}</span>
-            </div>
-          ))}
-          <hr />
-          {printingBill.gstRate > 0 && (
-            <>
-              <div className="print-receipt-row">
-                <span>Subtotal</span>
-                <span className="mono">{formatRupees(printingBill.subtotal)}</span>
-              </div>
-              <div className="print-receipt-row">
-                <span>CGST ({printingBill.gstRate / 2}%)</span>
-                <span className="mono">{formatRupees(printingBill.cgst)}</span>
-              </div>
-              <div className="print-receipt-row">
-                <span>SGST ({printingBill.gstRate / 2}%)</span>
-                <span className="mono">{formatRupees(printingBill.sgst)}</span>
-              </div>
-            </>
-          )}
-          <div className="print-receipt-row">
-            <strong>Total</strong>
-            <strong className="mono">{formatRupees(printingBill.total)}</strong>
-          </div>
-        </aside>
+      {previewBill && (
+        <ReceiptModal bill={previewBill} onClose={() => setPreviewBill(null)} />
       )}
     </div>
   );

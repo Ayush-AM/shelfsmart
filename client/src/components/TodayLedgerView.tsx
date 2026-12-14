@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, PackagePlus, Wallet } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, PackagePlus, Printer, Wallet } from 'lucide-react';
 import { ApiError, api, formatRupees } from '../api';
+import { ReceiptModal } from './ReceiptModal';
 import type { Bill, Item, TodaySummary } from '../types';
 
 interface TodayLedgerViewProps {
@@ -19,6 +20,7 @@ export function TodayLedgerView({
   const [restockError, setRestockError] = useState<string | null>(null);
   const [settlingId, setSettlingId] = useState<string | null>(null);
   const [khataError, setKhataError] = useState<string | null>(null);
+  const [previewBill, setPreviewBill] = useState<Bill | null>(null);
 
   const handleQuickRestock = async (item: Item) => {
     setRestockError(null);
@@ -266,7 +268,18 @@ export function TodayLedgerView({
                             : 'Cash'}
                       </span>
                     </div>
-                    <strong className="mono">{formatRupees(bill.total)}</strong>
+                    <div className="inventory-actions">
+                      <strong className="mono">{formatRupees(bill.total)}</strong>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={() => setPreviewBill(bill)}
+                        title="Preview receipt"
+                      >
+                        <Printer size={14} />
+                        Print
+                      </button>
+                    </div>
                   </div>
                   <div className="bill-history-items">
                     {bill.items.map((line, idx) => (
@@ -293,6 +306,10 @@ export function TodayLedgerView({
           )}
         </section>
       </div>
+
+      {previewBill && (
+        <ReceiptModal bill={previewBill} onClose={() => setPreviewBill(null)} />
+      )}
     </div>
   );
 }
