@@ -154,6 +154,9 @@ export function CounterView({ items, recentBills, onBillSaved }: CounterViewProp
         }
         setErrorMessage(err.message);
         setShortages(err.shortages ?? []);
+        if (err.code === 'INSUFFICIENT_STOCK') {
+          void onBillSaved();
+        }
       } else {
         setErrorMessage('Could not save bill. Please try again.');
       }

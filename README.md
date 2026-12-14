@@ -2,6 +2,9 @@
 
 A full-stack retail shop billing & stock ledger built with **React + TypeScript** on the frontend and **Node.js + Express + Mongoose (MongoDB Atlas / local MongoDB)** on the backend — featuring atomic stock billing, wholesale buy/sell profit margin tracking, optional GST billing, Cash/UPI/Udhaar Khata, 7-day shop analytics, and Gemini-powered stock restock predictions.
 
+- **Live Demo:** https://shelfsmart-seven.vercel.app
+- **Repository:** https://github.com/Ayush-AM/shelfsmart
+
 ## Quick Start (4 Commands)
 
 **Prerequisites:** Node.js `>= 20`, `npm`, and (for persistent cloud storage) a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster URI.
