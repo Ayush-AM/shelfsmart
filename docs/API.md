@@ -1,13 +1,13 @@
-# ShelfSmart Cloud REST API
+# ShelfSmart REST API
 
-Base URL (local dev): `http://localhost:4000/api`  
-Production: `<VITE_API_URL>/api`
+Base URL (local dev): `http://localhost:4001/api`  
+Production (Vercel): `https://shelfsmart-seven.vercel.app/api`
 
 All monetary fields in requests and responses use **INR rupees** (exact to 2 decimals, stored internally in MongoDB as integer `paise`).
 
 ---
 
-## Health
+## Health & Bootstrap
 
 ### `GET /api/health`
 Reports API status and live MongoDB connection state (never exposes connection credentials).
@@ -25,6 +25,9 @@ Reports API status and live MongoDB connection state (never exposes connection c
 }
 ```
 
+### `GET /api/bootstrap`
+Returns `{ items, summary, bills, todayBills, pendingBills, analytics }` in a single request for fast initial app load.
+
 ---
 
 ## Items
@@ -40,13 +43,13 @@ Updates `name`, `costPrice`, `price`, and/or `stock` for a MongoDB ObjectId. Ret
 
 ---
 
-## Bills
+## Bills & Pending Khata
 
 ### `GET /api/bills`
 Lists recent bills (limit 50, newest first). Supports optional `?date=YYYY-MM-DD` and `?status=pending|paid` (e.g. `?status=pending` returns all unpaid Udhaar bills).
 
 ### `POST /api/bills`
-Creates a bill and deducts stock inside a MongoDB ACID transaction (`session.withTransaction`). Supports optional `gstRate` (`0`–`28`, default `0`) and `paymentMode` (`"cash" | "upi" | "udhaar"`, default `"cash"` — customerName required when `"udhaar"`).
+Creates a bill and deducts stock atomically. Supports optional `gstRate` (`0`–`28`, default `0`) and `paymentMode` (`"cash" | "upi" | "udhaar"`, default `"cash"` — `customerName` is required when `"udhaar"`).
 
 **Request Body:**
 ```json
@@ -60,9 +63,6 @@ Creates a bill and deducts stock inside a MongoDB ACID transaction (`session.wit
 }
 ```
 
-### `PATCH /api/bills/:id/settle`
-Marks a pending Udhaar bill as paid (`{ "settledVia": "cash" | "upi" }`). Returns `200 OK`, `404 BILL_NOT_FOUND`, or `409 ALREADY_PAID`.
-
 **Response `409 Conflict` (Insufficient Stock — zero changes committed):**
 ```json
 {
@@ -72,7 +72,7 @@ Marks a pending Udhaar bill as paid (`{ "settledVia": "cash" | "upi" }`). Return
     "details": {
       "shortages": [
         {
-          "itemId": "675d4a1b9e2c4f0012345679",
+          "itemId": "660000000000000000000006",
           "itemName": "Red Label Tea 250 g",
           "requested": 5,
           "available": 3
@@ -83,19 +83,22 @@ Marks a pending Udhaar bill as paid (`{ "settledVia": "cash" | "upi" }`). Return
 }
 ```
 
+### `PATCH /api/bills/:id/settle`
+Marks a pending Udhaar bill as paid (`{ "settledVia": "cash" | "upi" }`). Returns `200 OK`, `404 BILL_NOT_FOUND`, or `409 ALREADY_PAID`.
+
 ---
 
 ## Today's Summary
 
 ### `GET /api/summary/today`
-Aggregates `totalSales`, `billCount`, and `itemsSoldCount` for today's local `businessDate`, plus `lowestStockItems` (up to 5 items sorted by `{ stock: 1, nameLower: 1 }`).
+Returns `totalSales`, `todayProfit` (net margin excluding GST), `billCount`, `itemsSoldCount`, `paymentBreakdown` (`cash`, `upi`, `udhaarPending`), `totalPendingKhata`, `pendingKhataCount`, and `lowestStockItems` (up to 5 items sorted by `{ stock: 1, nameLower: 1 }`).
 
 ---
 
 ## Analytics & Smart Stock Forecast
 
 ### `GET /api/analytics`
-Returns shelf inventory valuation (`totalInventoryValue`, `totalUnitsInStock`, `outOfStockCount`, `lowStockCount`), 7-day sales totals (`periodSales`, `periodBillCount`, `averageBillValue`, `dailySales`), and `topSellingItems`.
+Returns shelf inventory valuation (`totalInventoryValue`, `totalUnitsInStock`, `outOfStockCount`, `lowStockCount`), 7-day sales & profit totals (`periodSales`, `periodProfit`, `averageMarginPercent`, `periodBillCount`, `averageBillValue`, `dailySales`), and `topSellingItems`.
 
 ### `GET /api/forecast`
 Generates a structured stock forecast (`headline`, `priorityRestocks`, `shopTips`) using Gemini when `GEMINI_API_KEY` is configured on the server, falling back deterministically to sales-velocity & stock-threshold analysis if offline or unconfigured.

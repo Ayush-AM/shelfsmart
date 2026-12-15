@@ -1,14 +1,14 @@
-# Cloud Deployment Guide (MongoDB Atlas + Render + Vercel)
+# Cloud Deployment Guide (MongoDB Atlas + Vercel / Render)
 
-ShelfSmart Cloud is ready to deploy across free cloud tiers with zero code changes.
+ShelfSmart can be deployed either as a **single unified Vercel project** (recommended — serves both the React app and Express serverless API) or as **split services** (Render backend + Vercel frontend).
 
 ---
 
 ## Step 1: Set Up MongoDB Atlas (Free M0 Cluster)
 
 1. Sign in at [cloud.mongodb.com](https://cloud.mongodb.com) and create a free **M0** cluster (MongoDB Atlas clusters are replica sets by default, so ACID multi-document transactions work out of the box).
-2. Under **Database Access**, create a database user with **Read and write to any database** permissions and save the username/password.
-3. Under **Network Access**, allow access from your Render outbound IPs (or `0.0.0.0/0` during initial testing, restricted later if needed).
+2. Under **Database Access**, create a database user with **Read and write to any database** permissions.
+3. Under **Network Access**, allow `0.0.0.0/0` (or your backend's outbound IPs).
 4. Click **Connect -> Drivers** and copy your connection string:
    ```text
    mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/shelfsmart?retryWrites=true&w=majority
@@ -16,24 +16,27 @@ ShelfSmart Cloud is ready to deploy across free cloud tiers with zero code chang
 
 ---
 
-## Step 2: Deploy the Backend API on Render
+## Option A (Recommended): Unified Full-Stack Deployment on Vercel
 
-This repo includes [render.yaml](../render.yaml) at the root.
+The repository root already includes [vercel.json](../vercel.json) and [api/index.mjs](../api/index.mjs).
 
-1. Push `shelfsmart-cloud` to a GitHub repository.
-2. In Render, choose **New -> Blueprint** (or **New -> Web Service** with `Root Directory: server`, `Build Command: npm install && npm run build`, `Start Command: npm start`).
-3. Add the required environment variables:
+1. Import `https://github.com/Ayush-AM/shelfsmart` in Vercel (keep Root Directory at `.`).
+2. Add these environment variables in Vercel Project Settings:
    - `MONGODB_URI`: your MongoDB Atlas connection string from Step 1
-   - `CORS_ORIGIN`: your Vercel frontend URL (e.g. `https://shelfsmart-cloud.vercel.app`)
+   - `GEMINI_API_KEY`: *(optional)* your Gemini API key for AI stock forecasts
+   - `GEMINI_MODEL`: `gemini-3.5-flash-lite`
    - `NODE_ENV`: `production`
-4. Verify deployment by visiting `https://<your-render-service>.onrender.com/api/health` and confirming `"connected": true`.
+3. Deploy. Verify `/api/health` returns `"status": "ok"` and `"connected": true`, then open the root URL to start billing.
 
 ---
 
-## Step 3: Deploy the React Frontend on Vercel
+## Option B: Split Deployment (Render Backend + Vercel Frontend)
 
-1. In Vercel, import the same GitHub repository and set **Root Directory** to `client`.
-2. Framework preset: **Vite** (`npm run build`, output directory `dist`). `client/vercel.json` is already included for SPA routing.
-3. Add environment variable:
-   - `VITE_API_URL`: `https://<your-render-service>.onrender.com` (no trailing slash)
-4. Deploy. Open your Vercel URL and confirm the top-right pill reads **MongoDB Connected**.
+### Backend on Render (`render.yaml` included)
+1. In Render, choose **New -> Blueprint** (or **Web Service** with `Root Directory: server`, `Build Command: npm install && npm run build`, `Start Command: npm start`).
+2. Set `MONGODB_URI`, `CORS_ORIGIN` (your Vercel URL), `NODE_ENV=production`, and optional `GEMINI_API_KEY`.
+3. Verify `https://<your-render-service>.onrender.com/api/health` returns `"connected": true`.
+
+### Frontend on Vercel
+1. Import the repo in Vercel with **Root Directory** set to `client` (Framework: **Vite**, output `dist`, SPA rewrites in `client/vercel.json`).
+2. Set `VITE_API_URL=https://<your-render-service>.onrender.com` (no trailing slash) and deploy.

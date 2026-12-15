@@ -1,62 +1,76 @@
 # AI_LOG.md
 
-An honest log of how AI coding tools were used to design, build, test, and verify **ShelfSmart Cloud**.
+An honest, plain-English log of how AI tools were used to plan, build, debug, and verify **ShelfSmart** — including real mistakes the AI made and how I caught and fixed them.
 
 ---
 
 ## 1. Tools Used & What For
 
-| Tool | Role in this project |
+| Tool | What it was used for |
 | --- | --- |
-| **Antigravity (Gemini)** | Cloud architecture planning, Mongoose schemas & ACID transaction implementation, `MongoMemoryReplSet` test suite, React frontend (`Slate Atelier` theme), Insights analytics & Gemini stock forecast integration, Buy/Sell margin tracking, Optional GST, Cash/UPI/Udhaar Khata, and deployment docs (`Render`, `Vercel`, `MongoDB Atlas`). |
+| **Antigravity (AI Coding Agent)** | Architecture planning, Express + Mongoose backend, `MongoMemoryReplSet` automated test suite, React + TypeScript UI (`Slate Atelier` theme), Optional GST, Retailer Profit Margin, Cash/UPI/Udhaar Khata, Insights & Gemini forecast integration, PDF receipt export, Vercel deployment setup, and documentation. |
 | **Google GenAI SDK (`@google/genai`)** | Server-side AI stock restock predictions (`gemini-3.5-flash-lite` / `gemini-3.6-flash` with deterministic velocity fallback). |
-| **TypeScript (`tsc`) & Vitest** | Automated static type-checking (`tsc --noEmit`) and 9 MongoDB ReplicaSet integration tests. |
+| **TypeScript (`tsc`), Vitest & Live Browser Testing** | Static type-checking, 9 automated backend integration tests, and end-to-end verification on both localhost and the live Vercel deployment. |
 
 ---
 
-## 2. Key Prompts & Instructions
+## 2. Key Prompts & Instructions I Gave
 
-1. **Cloud & React-only architecture**
-   > Build ShelfSmart in a standalone folder with React on the frontend and a Node.js + Express + Mongoose backend connected properly to MongoDB Atlas, including environment configuration and cloud deployment docs.
-2. **Strict stock atomicity in MongoDB**
-   > Implement multi-item billing so saving reduces stock and any item shortage rejects the whole bill with zero partial changes.
-3. **Shopkeeper-first UI (no engineering jargon on dashboard)**
-   > Remove all technical/database wording (`MongoDB Connected`, `ACID`, `Cloud`, `API`) from the live dashboard so it reads like a clean retail shop app.
-4. **Insights analytics, Gemini stock forecast & counter extras**
-   > Add a dedicated Analytics/Insights page with AI stock prediction using a Gemini API key, stock reports, CSV export, and printable receipts.
-5. **Optional GST, Retailer Margin, & Udhaar Khata**
-   > Add an optional GST slot (5%/12%/18%/28% or custom %), track wholesale buy price vs. sell price for net profit excluding GST, and support Cash/UPI/Udhaar payment modes with Pending Khata settlement.
+1. **Core Architecture & Stock Rule**
+   > Build ShelfSmart with React (TypeScript) on the frontend and Node.js + Express + Mongoose connected to MongoDB. Items must support add/edit/list, Today's summary must show today's sales and the 5 lowest-stock items, and saving a bill must reject the whole bill with zero changes if any item lacks stock.
+2. **Clean Shopkeeper-Friendly UI**
+   > Remove all technical/database jargon (`MongoDB Connected`, `ACID`, `API`, `Cloud`) from the live dashboard so it feels like a real retail shop app.
+3. **Insights, AI Stock Forecast & Extras**
+   > Add an Insights/Analytics page with AI stock predictions using a Gemini API key, CSV stock export, and printable/downloadable PDF receipts.
+4. **Real Retail Counter Needs: Optional GST, Retailer Margin & Khata**
+   > Add an optional GST slot (5%/12%/18%/28% or custom %), track wholesale buy price vs. sell price to calculate net profit excluding GST, and support Cash / UPI / Udhaar credit bills with Pending Khata settlement.
+5. **Production Polish & Bug Fixes**
+   > Deploy live to Vercel + MongoDB Atlas, fix slow initial loading on cold starts, and replace the WebView print-preview error with an in-app Receipt Preview Modal and real PDF download.
 
 ---
 
-## 3. Where the AI Was Wrong or Unsafe — and How It Was Caught & Fixed
+## 3. Where the AI Was Wrong or Unsafe — and How I Caught & Fixed It
 
-### Catch 1: Deprecated / unavailable Gemini model IDs (`404` & `503`)
-- **What happened:** The AI initially configured `gemini-3-flash-preview` and `gemini-2.5-flash` for `/api/forecast`. When tested live against the server, both returned `404 NOT_FOUND` for this API key/version.
-- **How it was caught:** Inspecting live server logs during dev execution and running `ai.models.list()` against the SDK.
-- **Fix:** Updated `server/src/services/forecast.ts` and `server/.env` to use the live `gemini-3.5-flash-lite` model (with `gemini-3.6-flash` and `gemini-3.5-flash` fallbacks, plus a deterministic velocity-based fallback whenever Gemini returns transient `503 UNAVAILABLE` high-demand errors).
+### Catch 1: Deprecated / Unavailable Gemini Model Names (`404` & `503`)
+- **What went wrong:** The AI first configured `gemini-3-flash-preview` and `gemini-2.5-flash` for the stock forecast endpoint. Both failed at runtime with HTTP `404 NOT_FOUND` for this API key/version.
+- **How I caught it:** Checked the running server logs when opening the Insights tab and ran `ai.models.list()` to inspect which models the key actually supports.
+- **How it was fixed:** Switched `server/src/services/forecast.ts` and `server/.env` to `gemini-3.5-flash-lite` with fallback candidates (`gemini-3.6-flash`, `gemini-3.5-flash`) plus a deterministic sales-velocity fallback whenever external models hit `503 UNAVAILABLE` traffic spikes.
 
-### Catch 2: Stale starter item IDs & proxy errors causing `"Could not save bill"` on dev restart
-- **What happened:** In local dev without `MONGODB_URI`, seeding generated fresh random `ObjectId`s on every server restart. Any already-open browser tab holding old IDs (or hitting Vite during a `tsx watch` restart) failed `POST /api/bills` and displayed a generic `"Could not save bill. Please try again."` banner.
-- **How it was caught:** Observed directly in a live screenshot when clicking **Save Bill** on the counter.
-- **Fix:** Assigned deterministic `ObjectId`s (`660000000000000000000001`–`010`) in `server/src/seed.ts`, distinguished non-JSON proxy startup errors in `client/src/api.ts`, and added automatic shelf refresh + recovery in `CounterView.tsx` on `ITEM_NOT_FOUND`.
+### Catch 2: Stale Item IDs & Proxy Disconnect Causing `"Could not save bill"`
+- **What went wrong:** In local dev without `MONGODB_URI`, the seed script generated new random `ObjectId`s on every server restart. Clicking **Save Bill** in an already-open tab sent stale item IDs (or hit the Vite proxy mid-restart), causing a generic `"Could not save bill. Please try again."` error.
+- **How I caught it:** Spotted the red error banner in a live screenshot when saving a `₹313.00` bill.
+- **How it was fixed:** Assigned deterministic `ObjectId`s (`660000000000000000000001`–`010`) in `server/src/seed.ts`, handled non-JSON startup errors clearly in `client/src/api.ts`, and added automatic shelf refresh in `CounterView.tsx` on `ITEM_NOT_FOUND` or `INSUFFICIENT_STOCK`.
 
-### Catch 3: MongoDB standalone servers cannot run multi-document ACID transactions
-- **What happened:** Standard standalone `mongod` instances (such as a local `mongodb://127.0.0.1:27017` install or default `MongoMemoryServer`) reject `session.withTransaction(...)` with error code `20` (*"Transaction numbers are only allowed on a replica set member or mongos"*).
-- **Fix:** Configured `server/src/app.test.ts` (and the zero-config dev fallback) to boot `MongoMemoryReplSet` with `wiredTiger` for true ACID transactions, AND added a compensating-rollback fallback in `server/src/services/billing.ts` when `code === 20` occurs on a standalone local MongoDB server so bills still succeed or roll back atomically without partial stock deduction.
+### Catch 3: Standalone Local MongoDB Rejecting Multi-Document Transactions (`code: 20`)
+- **What went wrong:** MongoDB Atlas (and `MongoMemoryReplSet` in tests) supports `session.withTransaction(...)`, whereas a standard local `mongod` on `localhost:27017` runs as a standalone node and rejects transactions with error code `20` (*"Transaction numbers are only allowed on a replica set member or mongos"*).
+- **How I caught it:** Inspected the local `localhost:27017` server configuration (`hello` command -> `STANDALONE`) when connecting MongoDB Compass.
+- **How it was fixed:** Kept `session.withTransaction(...)` as the primary path for Replica Sets / Atlas, and added an automatic compensating-rollback fallback (`$inc: { stock: +qty }` on any failure) in `server/src/services/billing.ts` when `code === 20` occurs on standalone local MongoDB.
 
-### Catch 4: TypeScript strict errors on Mongoose `.lean()` & Vite `import.meta.env`
-- **What happened:** Untyped `mongoose.models.Item || mongoose.model(...)` erased schema types on `.lean()` queries, and `client/src/api.ts` failed `tsc` on `import.meta.env.VITE_API_URL`.
-- **Fix:** Caught via `npm run typecheck`, typed `Model<ItemDocument>` / `Model<BillDocument>` explicitly, and added `client/src/vite-env.d.ts`.
+### Catch 4: Duplicate `itemId` Bypass & UTC Midnight Drift
+- **What went wrong (potential bugs caught in design review):**
+  1. Checking each bill line item one-by-one allows splitting `qty: 3` + `qty: 3` for the same `itemId` to sneak past a `stock: 5` check.
+  2. Filtering Today's Sales by UTC `createdAt` groups sales between 12:00 AM and 5:30 AM IST into yesterday's total.
+- **How it was fixed:** Aggregated duplicate `itemId` quantities before checking stock (`billing.ts`), added guarded `{ _id, stock: { $gte: qty } }` updates, and stored explicit local shop `businessDate` (`YYYY-MM-DD`).
 
-### Catch 5: Case-insensitive uniqueness, duplicate `itemId` bypass, & UI jargon
-- **Fix:** Enforced case-insensitive item names via a `nameLower` unique index (`pre('validate')`), aggregated duplicate `itemId` lines before checking stock, used local `businessDate` (`YYYY-MM-DD`) instead of UTC for Today's Summary, and stripped technical labels (`MongoDB Connected`, `ACID`, `Cloud`) from the UI.
+### Catch 5: TypeScript Build Errors & Serverless Cold-Start Hang on Vercel
+- **What went wrong:**
+  1. Untyped `mongoose.models.Item || mongoose.model(...)` broke `.lean()` type inference, and `client/src/api.ts` lacked `vite-env.d.ts` for `import.meta.env`.
+  2. In production on Vercel, initial page load fired **6 separate API calls** across US-East (`iad1`) to MongoDB Atlas in Mumbai (`ap-south-1`), plus `api/index.mjs` ran `syncIndexes()` on cold start and didn't reconnect if a container's DB socket had dropped — leaving users stuck on `"Loading counter..."`.
+- **How I caught it:** `tsc --noEmit` caught the type issues immediately; testing the live Vercel URL (`https://shelfsmart-seven.vercel.app`) caught both the `connected: false` idle-wake bug on `/api/health` and the slow initial load.
+- **How it was fixed:**
+  - Typed `Model<ItemDocument>` / `Model<BillDocument>` and added `client/src/vite-env.d.ts`.
+  - Updated `api/index.mjs` to check `getDatabaseHealth().connected` and reconnect if dropped, skipping per-boot `syncIndexes()`.
+  - Added a single-request `GET /api/bootstrap` endpoint, pinned Vercel functions to Mumbai (`"regions": ["bom1"]`), added a 15s timeout + auto-retry in `App.tsx`, and replaced the GSAP opacity effect with CSS `@keyframes cardFadeUp`.
+
+### Catch 6: WebView Print Preview Error & PDF Currency Glyph
+- **What went wrong:** Calling `window.print()` directly inside embedded WebViews showed *"This app doesn't support print preview"*, and standard PDF Helvetica fonts cannot render the Unicode `₹` (`U+20B9`) symbol cleanly.
+- **How it was fixed:** Built an in-app **Receipt Preview Modal** (`ReceiptModal.tsx`) with **Copy**, **Print**, and **Download PDF** (`jsPDF` using clean `Rs.` formatting).
 
 ---
 
 ## 4. What I Checked & Verified Myself
 
-- Verified all Mongoose schemas (`Item` with `costPricePaise`, `Bill` with `subtotalPaise`, `gstRate`, `gstAmountPaise`, `profitPaise`, `paymentMode`, `paymentStatus`, `settledVia`), indexes (`nameLower`, `{ stock: 1, nameLower: 1 }`, `businessDate`), and `session.endSession()` cleanup.
-- Ran `npm run typecheck`, `npm test` (**9/9** passing MongoDB ReplicaSet tests including atomic rollback, duplicate-line bypass, analytics/forecast, optional 18% GST CGST/SGST split, retailer profit excl. GST, and Cash/UPI/Udhaar Khata settlement), and `npm run build` cleanly.
-- Verified live in the browser (`http://localhost:5174`) against `localhost:27017/shelfsmart`: Counter billing, Optional 5% GST (`₹29.40` bill, `₹5.00` net profit), Udhaar billing + one-click Mark Paid (UPI), Print Receipt, Stock Buy/Sell margin badges, Insights KPIs & Smart Stock Forecast, CSV export, and zero technical jargon or console errors.
-- Verified `git ls-files` and `git status` confirm `server/.env` (containing `GEMINI_API_KEY` & `MONGODB_URI`), `node_modules/`, `dist/`, and `*.tsbuildinfo` are strictly gitignored and never committed.
+- **Database & Money Safety:** Verified all money values are stored in integer minor units (`paise`) to prevent floating-point rounding drift, CGST/SGST splits sum back to total GST down to the exact paisa, and retailer profit strictly excludes GST.
+- **Automated Tests (`npm test`):** Ran all **9** Vitest + Supertest integration tests against `MongoMemoryReplSet` — covering item CRUD/validation, multi-item billing + price snapshots, atomic insufficient-stock rollback, duplicate-`itemId` bypass rejection, Today's summary (excluding yesterday via injected clock), Analytics & Forecast, Optional 18% GST, Buy/Sell margin profit, and Udhaar Khata settlement.
+- **Typecheck & Build:** Verified `npm run typecheck` and `npm run build` pass with `0` errors.
+- **Live End-to-End Verification:** Tested `https://shelfsmart-seven.vercel.app/` connected to MongoDB Atlas — verified fast `/api/bootstrap` load (`~0.53s`), live billing persistence across reloads, atomic `409` stock rejection with zero stock changes, Receipt Preview PDF download (`receipt-SS-20261214-0001.pdf`), mobile layout at `375×812`, and confirmed `server/.env` (secrets) is strictly gitignored and untracked.
